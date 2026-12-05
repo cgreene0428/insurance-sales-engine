@@ -2,6 +2,10 @@
 
 What top creators do. Re-check periodically; add new entries at the top with the month, and move any finding that changes a rule into the matching reference file.
 
+## Dec 2026 (thumbnails)
+- vidIQ breakout scan, flood and home insurance niche: creator thumbnails that beat their channel 4x to 1000x (Florida Living with Tammy FpeS5FxK4dQ, Back On Market zp6WLJp324U, Days on Market J-huCKdy5VQ, Exploring With Jimmy B 3zzrG4OJyFo, VIDAR 2-3 Claims PNj_z0npIW8, Property Ticker SgvskbpolEU) share: big expressive headshot, 2 to 4 huge words with red for the loss word, real full-frame scene with drawn marks (red circle on the house, yellow zone line), one number with the old price crossed out. News channel thumbnails are plain video frames and not a model.
+- vidIQ thumbnail changes that doubled views per hour in real estate and finance explainers (1_bzKqSMR2A, prM8dzj9TdM, anxipNdjcK8): the winning versions cut words and made one number or one phrase much bigger, with the creator beside it.
+
 ## Dec 2026
 - **Opus.pro controlled B-roll test** (0% vs 40% vs 70% coverage): 40% best; generic footage hurt; CTAs over B-roll converted worse.
 - **Nielsen Norman Group eye-tracking:** frequently changing the visual is the top technique for talking heads; overlays tied to the audio were looked at 82% of the time they appeared.

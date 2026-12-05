@@ -5,7 +5,7 @@ description: "Use instead of video-making when editing Flood Insurance Guru vide
 
 # Flood Insurance Guru video editing
 
-Follow the built-in video-making skill for rendering mechanics (one full render per request, preview busy frames first, 1080p30, H.264). This skill holds the house rules on top of it. Work through the steps in order; each step points to the reference file with the detail.
+Follow the built-in video-making skill for rendering mechanics (one full render per request, preview busy frames first, 1080p30, H.264). For animated graphics (title cards, panels, lower thirds) HyperFrames is available: `/hyperframes` renders HTML to MP4 and is enabled in this repo's `.claude/settings.json`. This skill holds the house rules on top of it. Work through the steps in order; each step points to the reference file with the detail.
 
 ## The edit, step by step
 
@@ -18,7 +18,7 @@ Follow the built-in video-making skill for rendering mechanics (one full render 
 7. **Sound.** A soft whoosh on bigger moves only (section cards, panel slide-in, B-roll cuts). Never a click, pop or tick under text or list items. Music only on the intro and outro.
 8. **Pre-render check** (below), then preview busy frames, then one full render.
 9. **Verify the render** with `scripts/verify.sh <final.mp4>`.
-10. **Thumbnail.** Build it with `scripts/make_thumbnail.py` (`references/thumbnails.md`). Its headline matches the title the video opens on.
+10. **Thumbnail.** Build it with `scripts/make_thumbnail.py` from Chris's pose library (Drive folder Headshots-Thumbnails, faces sharpened with `scripts/restore_face.py`); see `references/thumbnails.md`. Its headline matches the title the video opens on.
 11. **Platform versions.** Once the main edit is approved, make all four by default (`references/platform-versions.md`). Burned-in captions come from `scripts/make_captions.py`.
 
 ## Pre-render check (every item, every time)

@@ -1,0 +1,83 @@
+{
+  "_about": "Chris's thumbnail poses from the Drive folder Headshots-Thumbnails (folder id 1efcEVehcV4hTgjutPA_UhYmFjhjfjjaV). Make each cutout with: make_thumbnail.py --pose-cutout <photo.jpg> <name>.png (crops the black side bars, sharpens, removes the background). face = [x, y, size] of the face in that cutout, checked by eye. Chris always sits on the left, so poses that point left (toward the frame edge) are second choice. Run scripts/restore_face.py --pose NAME on each cutout where restore is true (CodeFormer, fidelity 0.8) and use the *_sharp.png file.",
+  "poses": {
+    "shock": {
+      "drive_id": "1gNgxzSJ3PjmPm6clAL6aHC_ymLI8dhtF",
+      "drive_name": "shock headshot sometimes in life.jpg",
+      "face": [
+        412,
+        74,
+        353
+      ],
+      "emotion": "shocked, bad news, price jump",
+      "points": "none",
+      "sharp": "soft",
+      "restore": true
+    },
+    "double_point_right": {
+      "drive_id": "11crz01xjvylK87ZZMlhlCWgCn2EEdPUc",
+      "drive_name": "souble pointing right headshot.jpg",
+      "face": [
+        239,
+        61,
+        277
+      ],
+      "emotion": "excited, good news, look at this",
+      "points": "right",
+      "sharp": "ok",
+      "restore": true
+    },
+    "point_right_smile": {
+      "drive_id": "15xJUOieaodUITmK_sgLjCgTf6SRU6-dh",
+      "drive_name": "pointing right headshot.jpg",
+      "face": [
+        255,
+        55,
+        260
+      ],
+      "emotion": "friendly, guide, here is the answer",
+      "points": "right",
+      "sharp": "soft",
+      "restore": true
+    },
+    "think_point_up": {
+      "drive_id": "1gbT3OUqFhluKoZD8sbPJBZKGQREvyEb9",
+      "drive_name": "looking up and pointing headshot.jpg",
+      "face": [
+        174,
+        33,
+        248
+      ],
+      "emotion": "thinking, question, which one",
+      "points": "up",
+      "sharp": "soft",
+      "restore": true
+    },
+    "think_point_left": {
+      "drive_id": "11igRQvo8qGeuAvihVg3xaaMj7bitpi-n",
+      "drive_name": "deep thoink point left headshot.jpg",
+      "face": [
+        396,
+        15,
+        308
+      ],
+      "emotion": "thinking, skeptical",
+      "points": "left (away from text)",
+      "sharp": "best",
+      "restore": true
+    },
+    "point_left_wow": {
+      "drive_id": "103fkRPL9PnRonVBBeYEzWcFll-MH6m7h",
+      "drive_name": "pointing left headshot.jpg",
+      "face": [
+        263,
+        12,
+        377
+      ],
+      "emotion": "surprised",
+      "points": "left (away from text)",
+      "sharp": "very soft, avoid; face restoration distorts this side profile",
+      "restore": false
+    }
+  }
+}
