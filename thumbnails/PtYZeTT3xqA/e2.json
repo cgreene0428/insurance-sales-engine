@@ -16,5 +16,7 @@
   "items/cash.png"
  ],
  "items_y0": 500,
- "items_h": 210
+ "items_h": 210,
+ "lift": 1.5,
+ "lift_region": 0.42
 }

@@ -59,6 +59,21 @@ def punch(img):
     return Image.composite(img, dark, vig)
 
 
+def lift(img, region, gamma=1.45, gain=1.06):
+    """Brighten one side (where Chris is) with a gamma curve, which opens up the shadows
+    and dark polo without blowing out his face. region = right edge of the lift as a share
+    of the width; it fades out over the next 15%."""
+    lut = [min(255, int(255 * ((i / 255) ** (1 / gamma)) * gain)) for i in range(256)]
+    bright = img.convert("RGB").point(lut * 3)
+    m = Image.new("L", (1, 1)).resize(img.size)
+    x1 = int(img.width * region); fade = int(img.width * 0.15)
+    grad = Image.new("L", (img.width, 1))
+    for x in range(img.width):
+        grad.putpixel((x, 0), 255 if x <= x1 else max(0, int(255 * (1 - (x - x1) / fade))))
+    m = grad.resize(img.size)
+    return Image.composite(bright, img.convert("RGB"), m)
+
+
 def zoom_crop(img, zoom, center):
     """Crop in on the subject (center = fractions of the source) so it reads big at phone size."""
     w, h = img.size; cw, ch = w / zoom, h / zoom
@@ -343,6 +358,8 @@ def build(spec):
         if spec.get("background_zoom"):
             bg = zoom_crop(bg, spec["background_zoom"], spec.get("zoom_center", (0.5, 0.5)))
         bg = cover(bg, W, H, tuple(spec.get("background_focus", (0.5, 0.5))))
+        if spec.get("lift"):
+            bg = lift(bg, spec.get("lift_region", 0.5), spec.get("lift", 1.45))
         img = (punch(bg) if spec.get("grade") == "punch" else pop(bg)).convert("RGBA")
         if spec.get("background_blur"): img = img.filter(ImageFilter.GaussianBlur(spec["background_blur"]))
     else:
