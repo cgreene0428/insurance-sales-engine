@@ -9,7 +9,8 @@ From 10 breakout videos in flood, home insurance and real estate (videos beating
 3. **The real scene, full frame and sharp** (aerial flooded neighborhood, the actual house), not a blurred backdrop or boxed cards.
 4. **Marks drawn on the scene**: a red circle on the house, a yellow line along the flood zone boundary, an arrow.
 5. **One number as the hook**, with the old price crossed out ("$4000/YR" struck, "$3000/YR"; "$6,000 TO INSURE?").
-6. Natural look: no outline around the person (Chris's call: outlines look unauthentic). A soft shadow separates him from the scene.
+6. **Loud, not polite.** Chris's feedback on the first round (Dec 2026): "not attention-catching enough". What fixed it: crop in so the subject (the car, the pool) is big (`background_zoom` + `zoom_center`), `"grade": "punch"` (strong color, contrast, dark vignette), a bigger face (`face_size` 0.40 to 0.42), the key word in a solid red block (`box_words`), a soft light behind his head (`backlight`, strength 0.35), and one huge mark. Use these by default.
+7. Natural look: no outline around the person (Chris's call: outlines look unauthentic). A soft shadow separates him from the scene.
 
 Our own top three (Zone A vs AE 11.7k views, Building in Flood Zones 9.9k, Is AE Bad? 8.1k) already did 1, 2 and 5. The seven best old thumbnails used seven different looks; this system fixes that.
 
@@ -70,7 +71,7 @@ Sizing is by face, not body: with `"pose"` set, the face box is scaled to 33% of
 {"background": "house.jpg", "person": "double_point_right_sharp.png", "pose": "double_point_right",
  "headline": "FLOOD ZONE AE GUIDE", "highlight": ["AE"], "headline_share": 0.62}
 ```
-Marks (1280x720 coordinates): `circle` (`at`, `r`, `ry`), `x` (`at`, `r`: red cross over an item that is not covered), `line` (`points`, yellow by default: use it for a flood zone boundary on an aerial photo), `arrow` (`from`, `to`). Other options: `headline_position: "bottom"`, `headline_share`, `headline_lines`, `face_size`, `face_x`, `face_y`, `background_focus`, `background_blur` (default none), `inset` (+ `inset_width`, `inset_tilt`), `split_x`, `outline` (0 by default), `logo`, `ban`.
+Marks (1280x720 coordinates): `circle` (`at`, `r`, `ry`), `x` (`at`, `r`: red cross over an item that is not covered), `line` (`points`, yellow by default: use it for a flood zone boundary on an aerial photo), `arrow` (`from`, `to`). Other options: `grade: "punch"`, `background_zoom` + `zoom_center` (fractions of the source), `box_words` (`{"COVERED!": "red"}`), `backlight` (+ `backlight_strength`, `backlight_color`), `person_pop`, `headline_position: "bottom"`, `headline_share`, `headline_lines`, `face_size`, `face_x`, `face_y`, `background_focus`, `background_blur` (default none), `inset` (+ `inset_width`, `inset_tilt`), `split_x`, `outline` (0 by default), `logo`, `ban`.
 
 ## Backgrounds
 In order: a frame from the video's own location; a real photo of the property type; an aerial of a flooded US neighborhood (best with a yellow zone line and a red circle); a FEMA map screenshot; an AI scene ("no text, no people, US suburban homes, flooding"), checked for US look and no text.

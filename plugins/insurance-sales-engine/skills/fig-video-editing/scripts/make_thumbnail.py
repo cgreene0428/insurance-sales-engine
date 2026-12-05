@@ -47,6 +47,25 @@ def pop(img, amount=1.0):
     return ImageEnhance.Contrast(img).enhance(1 + 0.10 * amount)
 
 
+def punch(img):
+    """Loud grade for scroll-stopping thumbnails: strong color and contrast, darker edges."""
+    img = ImageEnhance.Color(img).enhance(1.45)
+    img = ImageEnhance.Contrast(img).enhance(1.22)
+    img = ImageEnhance.Sharpness(img).enhance(1.4)
+    vig = Image.new("L", img.size, 0)
+    ImageDraw.Draw(vig).ellipse((-img.width * 0.15, -img.height * 0.25, img.width * 1.15, img.height * 1.25), fill=255)
+    vig = vig.filter(ImageFilter.GaussianBlur(img.width * 0.08))
+    dark = ImageEnhance.Brightness(img).enhance(0.45)
+    return Image.composite(img, dark, vig)
+
+
+def zoom_crop(img, zoom, center):
+    """Crop in on the subject (center = fractions of the source) so it reads big at phone size."""
+    w, h = img.size; cw, ch = w / zoom, h / zoom
+    cx = min(max(center[0] * w, cw / 2), w - cw / 2); cy = min(max(center[1] * h, ch / 2), h - ch / 2)
+    return img.crop((int(cx - cw / 2), int(cy - ch / 2), int(cx + cw / 2), int(cy + ch / 2)))
+
+
 def cutout(img):
     """RGBA with the background removed (no-op if already transparent)."""
     if img.mode == "RGBA" and img.getextrema()[3][0] < 250:
@@ -168,9 +187,17 @@ def render_headline(spec, box, align="center"):
         lw = f.getlength(line) + s * 2
         x = (lay.width - lw) / 2 if align == "center" else 0
         y = i * lh
+        boxed = spec.get("box_words", {})
         for w in line.split(" "):
             asc = f.getbbox(line)[1]
-            d.text((x + s, y - asc + s), w, font=f, fill=color_for(w, hl), stroke_width=s, stroke_fill=C["navy_dark"])
+            if w in boxed:   # solid color block behind the word, white letters
+                l, t, r, b = f.getbbox(w)
+                pad = int(size * 0.10)
+                d.rounded_rectangle((x + s + l - pad, y + s + t - asc - pad * 0.7, x + s + r + pad, y + s + b - asc + pad * 0.7),
+                                    int(size * 0.12), fill=C[boxed[w]] + (255,), outline=C["white"] + (255,), width=max(4, s // 2))
+                d.text((x + s, y - asc + s), w, font=f, fill=C["white"] if boxed[w] != "accent" else C["navy_dark"])
+            else:
+                d.text((x + s, y - asc + s), w, font=f, fill=color_for(w, hl), stroke_width=s, stroke_fill=C["navy_dark"])
             x += f.getlength(w + " ")
     lay = drop_shadow(lay, offset=(4, 7), blur=9, opacity=0.7)
     return lay, lines, size
@@ -287,7 +314,11 @@ def build(spec):
     if spec.get("background_right"):
         img = versus_background(spec)
     elif spec.get("background"):
-        img = pop(cover(Image.open(spec["background"]), W, H, tuple(spec.get("background_focus", (0.5, 0.5))))).convert("RGBA")
+        bg = Image.open(spec["background"]).convert("RGB")
+        if spec.get("background_zoom"):
+            bg = zoom_crop(bg, spec["background_zoom"], spec.get("zoom_center", (0.5, 0.5)))
+        bg = cover(bg, W, H, tuple(spec.get("background_focus", (0.5, 0.5))))
+        img = (punch(bg) if spec.get("grade") == "punch" else pop(bg)).convert("RGBA")
         if spec.get("background_blur"): img = img.filter(ImageFilter.GaussianBlur(spec["background_blur"]))
     else:
         img = Image.new("RGBA", (W, H), C["navy"] + (255,))
@@ -336,6 +367,17 @@ def build(spec):
         body_bottom = py + pad + p.height
         if body_bottom < H + 4:
             py += H + 4 - body_bottom
+        if spec.get("backlight"):
+            # soft light behind his head (not an outline): lifts him off the scene
+            gl = Image.new("L", (W, H), 0); r = int(H * 0.42)
+            gx, gy = int(W * spec.get("face_x", 0.19)), int(H * spec.get("face_y", 0.36))
+            ImageDraw.Draw(gl).ellipse((gx - r, gy - r, gx + r, gy + r), fill=int(255 * spec.get("backlight_strength", 0.55)))
+            gl = gl.filter(ImageFilter.GaussianBlur(r * 0.45))
+            col = C.get(spec.get("backlight_color", "white"), C["white"])
+            img.alpha_composite(Image.composite(Image.new("RGBA", (W, H), col + (255,)), Image.new("RGBA", (W, H)), gl))
+        if spec.get("person_pop"):
+            rgb = ImageEnhance.Contrast(ImageEnhance.Color(st.convert("RGB")).enhance(1.15)).enhance(1.12)
+            rgb = rgb.convert("RGBA"); rgb.putalpha(st.getchannel("A")); st = rgb
         img.alpha_composite(st, (px, py))
 
     # proof elements and headline go over him, so an elbow or finger never hides them
