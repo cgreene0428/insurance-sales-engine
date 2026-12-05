@@ -238,8 +238,20 @@ def annotate(img, marks):
                 d.line((cx - r, cy + r, cx + r, cy - r), fill=c, width=dw)
         elif m["type"] == "line":
             pts = [tuple(p) for p in m["points"]]
-            d.line(pts, fill=(0, 0, 0, 140), width=wdt + 8, joint="curve")
-            d.line(pts, fill=col, width=wdt, joint="curve")
+            if m.get("dashed"):
+                (ax, ay), (bx, by) = pts[0], pts[-1]
+                import math
+                L = math.hypot(bx - ax, by - ay); dash = m.get("dash", 34)
+                for k in range(0, int(L), dash * 2):
+                    t0, t1 = k / L, min(1, (k + dash) / L)
+                    seg = [(ax + (bx - ax) * t0, ay + (by - ay) * t0), (ax + (bx - ax) * t1, ay + (by - ay) * t1)]
+                    d.line(seg, fill=(0, 0, 0, 160), width=wdt + 8); d.line(seg, fill=col, width=wdt)
+            else:
+                d.line(pts, fill=(0, 0, 0, 140), width=wdt + 8, joint="curve")
+                d.line(pts, fill=col, width=wdt, joint="curve")
+        elif m["type"] == "tag":                   # text label on the scene, e.g. "BFE" on the line
+            tg = pill(m["text"], m.get("size", 44), C[m.get("color", "accent")], fg=C[m.get("fg", "navy_dark")])
+            over.alpha_composite(tg, (int(m["at"][0]), int(m["at"][1])))
         elif m["type"] == "arrow":
             (fx, fy), (tx, ty) = m["from"], m["to"]
             import math

@@ -1,0 +1,3 @@
+{"background":"g1bg.jpg","lift":1.35,"lift_region":0.4,"headline":"NEED 1 FOOT | ABOVE BFE?","highlight":["1","FOOT"],"box_words":{"BFE?":"red"},
+ "headline_position":"top","text_x0":600,"headline_share":0.44,
+ "marks":[{"type":"line","points":[[560,452],[1270,452]],"dashed":true,"width":9},{"type":"tag","text":"BFE","at":[1120,470],"size":54}]}
