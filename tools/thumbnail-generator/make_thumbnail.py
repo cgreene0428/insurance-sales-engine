@@ -31,7 +31,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
@@ -139,16 +139,18 @@ def load_background(entry):
     cands += glob.glob(os.path.join(ASSETS, "backgrounds", "default.*"))
     for c in cands:
         if os.path.exists(c):
-            return cover(Image.open(c).convert("RGB"), W, H).convert("RGBA")
+            img = cover(Image.open(c).convert("RGB"), W, H)
+            img = ImageEnhance.Color(img).enhance(entry.get("saturation", 1.25))
+            return img.convert("RGBA")
     return drawn_map_background(entry.get("video_id", "x"))
 
 
 # ---------- layers ----------
 
-def legibility_gradient(base, start_x=430):
+def legibility_gradient(base, start_x=430, strength=185):
     g = Image.new("L", (W, 1))
     for x in range(W):
-        g.putpixel((x, 0), 0 if x < start_x else min(185, int((x - start_x) / (W - start_x) * 260)))
+        g.putpixel((x, 0), 0 if x < start_x else min(strength, int((x - start_x) / (W - start_x) * strength * 1.4)))
     g = g.resize((W, H))
     dark = Image.new("RGBA", (W, H), (5, 12, 25, 255))
     dark.putalpha(g)
@@ -461,7 +463,7 @@ def draw_state_badge(base, entry, box=(18, 16, 540, 230), style="card"):
 
 def render(entry, out_dir):
     base = load_background(entry)
-    legibility_gradient(base)
+    legibility_gradient(base, strength=entry.get("dim", 110))
     has_badge = entry.get("state") in STATE_FIPS
     if entry.get("legend", not has_badge):
         draw_legend(base)
