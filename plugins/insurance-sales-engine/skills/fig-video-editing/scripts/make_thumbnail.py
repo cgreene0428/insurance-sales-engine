@@ -310,6 +310,31 @@ def el_inset(img, spec, text_bottom):
 
 # ---------- build ----------
 
+def el_items(img, spec, text_bottom):
+    """A row of tiles, each a cut-out item with a big red X: what the policy won't pay for."""
+    items = spec["items"]
+    x0 = spec.get("items_x0", spec.get("text_x0", spec["_content_x0"])); x1 = W - 16
+    gap = 14; n = len(items)
+    tw = (x1 - x0 - gap * (n - 1)) / n
+    th = min(spec.get("items_h", 200), H - 18 - (text_bottom + 8))
+    y0 = H - 18 - th
+    for i, it in enumerate(items):
+        tx = int(x0 + i * (tw + gap))
+        tile = Image.new("RGBA", (int(tw), int(th)))
+        ImageDraw.Draw(tile).rounded_rectangle((0, 0, tile.width - 1, tile.height - 1), 18,
+                                               fill=(255, 255, 255, 235), outline=C["white"] + (255,), width=5)
+        ob = Image.open(it).convert("RGBA")
+        bb = ob.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+        if bb: ob = ob.crop(bb)
+        k = min(tile.width * 0.88 / ob.width, tile.height * 0.84 / ob.height)
+        ob = ob.resize((max(1, int(ob.width * k)), max(1, int(ob.height * k))), Image.LANCZOS)
+        ob = ImageEnhance.Contrast(ImageEnhance.Color(ob).enhance(1.2)).enhance(1.1)
+        tile.alpha_composite(ob, ((tile.width - ob.width) // 2, (tile.height - ob.height) // 2))
+        img.alpha_composite(drop_shadow(tile, offset=(6, 8), blur=10, opacity=0.7), (tx - 5, y0 - 5))
+        r = int(th * 0.27)
+        annotate(img, [{"type": "x", "at": [tx + tile.width - r + 8, y0 + th - r + 8], "r": r, "width": max(10, r // 4)}])
+
+
 def build(spec):
     if spec.get("background_right"):
         img = versus_background(spec)
@@ -384,6 +409,7 @@ def build(spec):
     if spec.get("labels"): el_versus(img, spec, text_bottom)
     if spec.get("old"): el_result(img, spec, text_bottom)
     if spec.get("inset"): el_inset(img, spec, text_bottom)
+    if spec.get("items"): el_items(img, spec, text_bottom)
 
     # headline last so it is never hidden; at the bottom it may run over his chest
     img.alpha_composite(lay, (box[0] - 9, box[1] - 9))
@@ -431,6 +457,7 @@ def main():
     base = os.path.dirname(os.path.abspath(spec_path))
     for k in ("background", "background_right", "person", "inset", "logo"):
         if spec.get(k): spec[k] = os.path.join(base, spec[k])
+    spec["items"] = [os.path.join(base, i) for i in spec.get("items", [])]
     lint(spec)
     img, lines, size = build(spec)
     img.save(out, quality=92, optimize=True)

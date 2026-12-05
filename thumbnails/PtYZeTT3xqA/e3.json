@@ -1,0 +1,20 @@
+{
+ "background": "ai3.jpg",
+ "headline": "$0 FOR | ANY OF THIS?",
+ "box_words": {
+  "$0": "red"
+ },
+ "highlight": [
+  "THIS?"
+ ],
+ "text_x0": 640,
+ "headline_position": "top",
+ "headline_share": 0.5,
+ "items": [
+  "items/car.png",
+  "items/pool.png",
+  "items/cash.png"
+ ],
+ "items_y0": 500,
+ "items_h": 210
+}

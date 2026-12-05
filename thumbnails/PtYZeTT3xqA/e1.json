@@ -1,0 +1,20 @@
+{
+ "background": "ai1.jpg",
+ "headline": "FLOOD WON'T | PAY FOR THIS?",
+ "box_words": {
+  "WON'T": "red"
+ },
+ "highlight": [
+  "THIS?"
+ ],
+ "text_x0": 600,
+ "headline_position": "top",
+ "headline_share": 0.5,
+ "items": [
+  "items/car.png",
+  "items/pool.png",
+  "items/cash.png"
+ ],
+ "items_y0": 500,
+ "items_h": 210
+}
