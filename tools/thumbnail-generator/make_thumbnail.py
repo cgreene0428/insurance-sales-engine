@@ -19,6 +19,7 @@ Entry fields (map_videos.json):
   bg         background image path; falls back to assets/backgrounds/<video_id>.*,
              then assets/backgrounds/default.*, then a drawn flood-map background
   legend     true/false, show the blue/red zone legend (default true)
+  outline    white outline around the presenter in px (default 0 = none)
 """
 import argparse
 import glob
@@ -158,7 +159,7 @@ def legibility_gradient(base, start_x=430):
     base.alpha_composite(vd)
 
 
-def place_presenter(base, pose):
+def place_presenter(base, pose, outline=0):
     path = os.path.join(ASSETS, "presenter", pose + ".png")
     p = Image.open(path).convert("RGBA")
     target_h = 650
@@ -166,7 +167,8 @@ def place_presenter(base, pose):
     max_w = 600
     if p.width > max_w:
         p = p.resize((max_w, int(p.height * max_w / p.width)), Image.LANCZOS)
-    p = outlined(p, 6)
+    if outline:
+        p = outlined(p, outline)
     x = -10
     y = H - p.height + 24  # crop slightly at the bottom edge
     drop_shadow(base, p, (x, y))
@@ -280,7 +282,7 @@ def render(entry, out_dir):
     legibility_gradient(base)
     if entry.get("legend", True):
         draw_legend(base)
-    place_presenter(base, entry.get("pose", "double-point-right"))
+    place_presenter(base, entry.get("pose", "double-point-right"), entry.get("outline", 0))
     draw_text_block(base, entry)
     draw_logo(base)
     os.makedirs(out_dir, exist_ok=True)
