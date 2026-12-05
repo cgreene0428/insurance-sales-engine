@@ -70,6 +70,7 @@ python3 make_thumbnail.py --area "Sevier County, TN" --towns "Gatlinburg,Sevierv
 | `bg` | | Background image. If unset, the script looks for `assets/backgrounds/<video_id>.*`, then `assets/backgrounds/default.*`, and finally draws a flood map. |
 | `state` | | Two-letter state code; draws the state badge. |
 | `counties` | | County FIPS codes to highlight on the badge. |
+| `badge` | | Badge style: `card` (default), `dark`, `float` or `pin`. |
 | `legend` | | Show the zone legend. Default: only when there is no state badge. |
 
 **Rule for names:** use only names that appear in the video's verified title or transcript. Do not guess at counties or towns.

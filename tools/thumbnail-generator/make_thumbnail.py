@@ -20,7 +20,8 @@ Entry fields (map_videos.json):
              then assets/backgrounds/default.*, then a drawn flood-map background
   legend     true/false, show the blue/red zone legend (default: only when no state badge)
   state      two-letter state code; draws the state map badge
-  counties   county FIPS codes to highlight red on the badge
+  counties   county FIPS codes to highlight on the badge
+  badge      badge style: card (default), dark, float, pin
   outline    white outline around the presenter in px (default 0 = none)
 """
 import argparse
@@ -307,12 +308,39 @@ def _rings(geom):
     return [poly[0] for poly in polys]  # outer rings are enough at badge size
 
 
-def draw_state_badge(base, entry, box=(18, 16, 540, 230)):
-    """White card with the state's county map; the video's counties in red."""
+BADGE_STYLES = {
+    # light card, pale county map, yellow counties, navy name bar
+    "card": dict(card=WHITE + (245,), border=None, fill=(206, 220, 238), lines=(170, 188, 210),
+                 hi=YELLOW, hi_line=BLACK, ring=RED, outline=0, label_bg=NAVY, label_fg=WHITE, pin=False),
+    # navy card, white state, red counties, yellow name
+    "dark": dict(card=NAVY + (240,), border=YELLOW, fill=WHITE, lines=(214, 222, 232),
+                 hi=RED, hi_line=BLACK, ring=YELLOW, outline=0, label_bg=None, label_fg=YELLOW, pin=False),
+    # no card: white state cut-out with heavy black outline, red counties, yellow tag
+    "float": dict(card=None, border=None, fill=WHITE, lines=None,
+                  hi=RED, hi_line=BLACK, ring=YELLOW, outline=6, label_bg=YELLOW, label_fg=BLACK, pin=False),
+    # no card: yellow state, black outline, red counties, red map pin
+    "pin": dict(card=None, border=None, fill=YELLOW, lines=None,
+                hi=RED, hi_line=BLACK, ring=None, outline=6, label_bg=BLACK, label_fg=YELLOW, pin=True),
+}
+
+
+def _draw_pin(md, cx, cy, r, ss):
+    """Map pin whose tip sits at (cx, cy)."""
+    hy = cy - r * 2.2
+    md.polygon([(cx - r * 0.82, hy + r * 0.55), (cx + r * 0.82, hy + r * 0.55), (cx, cy)], fill=BLACK)
+    md.ellipse([cx - r - 3 * ss, hy - r - 3 * ss, cx + r + 3 * ss, hy + r + 3 * ss], fill=BLACK)
+    md.polygon([(cx - r * 0.7, hy + r * 0.5), (cx + r * 0.7, hy + r * 0.5), (cx, cy - 4 * ss)], fill=RED)
+    md.ellipse([cx - r, hy - r, cx + r, hy + r], fill=RED)
+    md.ellipse([cx - r * 0.4, hy - r * 0.4, cx + r * 0.4, hy + r * 0.4], fill=WHITE)
+
+
+def draw_state_badge(base, entry, box=(18, 16, 540, 230), style="card"):
+    """State map from county boundaries with the video's counties highlighted."""
     global _COUNTIES
     st = entry.get("state")
     if not st or st not in STATE_FIPS:
         return
+    S = BADGE_STYLES[style]
     if _COUNTIES is None:
         _COUNTIES = json.load(open(os.path.join(HERE, "data", "counties.json")))["features"]
     feats = [f for f in _COUNTIES if f["properties"]["STATE"] == STATE_FIPS[st]]
@@ -324,20 +352,19 @@ def draw_state_badge(base, entry, box=(18, 16, 540, 230)):
     gw, gh = (max(lons) - min(lons)) * k, max(lats) - min(lats)
 
     bx, by, bw, bh = box
-    pad = 12
+    pad = 12 if S["card"] else 0
     name = STATE_NAMES[st].upper()
     tall = gh / gw > 0.75  # tall states: name beside the map, not under it
-    label_h = 0 if tall else 50
-    side_w = 0
-    if tall:
-        words = name.split()
-        lf = font(HEADLINE_FONT, 40)
-        side_w = int(max(ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength(w, font=lf) for w in words)) + 34
-    mw, mh = bw - pad * 2 - side_w - 8, bh - label_h - pad * 2 - 8
+    meas = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    lf = font(HEADLINE_FONT, 40)
+    label_h = 0 if tall else 52
+    side_w = int(max(meas.textlength(w, font=lf) for w in name.split())) + 34 if tall else 0
+    extra = 30 if S["pin"] else 8  # room above the map for a pin
+    mw, mh = bw - pad * 2 - side_w - 8, bh - label_h - pad * 2 - extra
     sc = min(mw / gw, mh / gh)
     mw2, mh2 = int(gw * sc), int(gh * sc)
     ss = 3  # supersample for smooth edges
-    mg = 24 * ss
+    mg = 40 * ss
     m = Image.new("RGBA", (mw2 * ss + mg * 2, mh2 * ss + mg * 2), (0, 0, 0, 0))
     md = ImageDraw.Draw(m)
 
@@ -346,11 +373,15 @@ def draw_state_badge(base, entry, box=(18, 16, 540, 230)):
 
     for is_hi, r in rings:
         if not is_hi:
-            md.polygon(proj(r), fill=(206, 220, 238), outline=(170, 188, 210), width=ss)
+            if S["lines"]:
+                md.polygon(proj(r), fill=S["fill"], outline=S["lines"], width=ss)
+            else:
+                md.polygon(proj(r), fill=S["fill"], outline=S["fill"], width=ss)
     for is_hi, r in rings:
         if is_hi:
-            md.polygon(proj(r), fill=YELLOW, outline=BLACK, width=ss * 2)
-    # ring small highlighted counties (nearby ones share a ring) so they can't be missed
+            md.polygon(proj(r), fill=S["hi"], outline=S["hi_line"], width=ss * 2)
+
+    # group nearby highlighted counties; small groups get a ring (or a pin)
     boxes = []
     for f in feats:
         if f["id"] in hi:
@@ -364,41 +395,68 @@ def draw_state_badge(base, entry, box=(18, 16, 540, 230)):
                 break
         else:
             groups.append(list(bb))
+    marks = []
     for g in groups:
         size = max(g[2] - g[0], g[3] - g[1])
-        if size < 40 * ss:
-            cx, cy = (g[0] + g[2]) / 2, (g[1] + g[3]) / 2
+        cx, cy = (g[0] + g[2]) / 2, (g[1] + g[3]) / 2
+        if S["pin"]:
+            marks.append((cx, cy))
+        elif S["ring"] and size < 40 * ss:
             rad = size / 2 + 9 * ss
-            md.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=RED, width=4 * ss)
+            md.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=S["ring"], width=4 * ss)
+
     m = m.resize((m.width // ss, m.height // ss), Image.LANCZOS)
+    if S["outline"]:
+        a = m.split()[3].point(lambda v: 255 if v > 60 else 0)
+        grown = a.filter(ImageFilter.MaxFilter(S["outline"] * 2 + 1)).filter(ImageFilter.GaussianBlur(0.8))
+        sil = Image.new("RGBA", m.size, BLACK + (0,))
+        sil.putalpha(grown)
+        sil.alpha_composite(m)
+        m = sil
+    if marks:  # pins drawn after the outline so they sit on top
+        pl = Image.new("RGBA", (m.width * ss, m.height * ss), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(pl)
+        for cx, cy in marks:
+            _draw_pin(pd, cx, cy, 13 * ss, ss)
+        m.alpha_composite(pl.resize(m.size, Image.LANCZOS))
     m = m.crop(m.getbbox())
 
-    if tall:
-        card = Image.new("RGBA", (m.width + pad * 2 + side_w, m.height + pad * 2), (0, 0, 0, 0))
-        cd = ImageDraw.Draw(card)
-        cd.rounded_rectangle([0, 0, card.width - 1, card.height - 1], 14, fill=WHITE + (245,))
-        card.alpha_composite(m, (pad, pad))
-        lx0 = m.width + pad + 6
-        cd.rounded_rectangle([lx0, pad, card.width - 9, card.height - pad - 1], 8, fill=NAVY)
-        lines = name.split()
-        lh = lf.size + 6
-        ty = (card.height - lh * len(lines)) / 2
-        for w in lines:
-            l, t, r, b = cd.textbbox((0, 0), w, font=lf)
-            cd.text((lx0 + (card.width - 9 - lx0 - (r - l)) / 2 - l, ty - t + 3), w, font=lf, fill=WHITE)
+    def label_img(w, h, lines):
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        if S["label_bg"]:
+            d.rounded_rectangle([0, 0, w - 1, h - 1], 8, fill=S["label_bg"])
+        f = min((fit_font(d, ln, HEADLINE_FONT, w - 16, 40, min_size=18) for ln in lines), key=lambda f: f.size)
+        lh = f.size + 6
+        ty = (h - lh * len(lines)) / 2
+        for ln in lines:
+            l, t, r, b = d.textbbox((0, 0), ln, font=f)
+            d.text(((w - (r - l)) / 2 - l, ty - t + 3), ln, font=f, fill=S["label_fg"],
+                   stroke_width=0 if S["label_bg"] else 3, stroke_fill=BLACK)
             ty += lh
+        return img
+
+    gap = 6
+    if tall:
+        lab = label_img(side_w - gap, min(m.height, 54 * len(name.split()) + 16), name.split())
+        cw, ch = pad * 2 + m.width + side_w, pad * 2 + max(m.height, lab.height)
+        mx, my = pad, pad + (ch - pad * 2 - m.height) // 2
+        lx, ly = pad + m.width + gap, pad + (ch - pad * 2 - lab.height) // 2
     else:
         cw = max(m.width + pad * 2, 170)
-        card = Image.new("RGBA", (cw, m.height + label_h + pad * 2), (0, 0, 0, 0))
-        cd = ImageDraw.Draw(card)
-        cd.rounded_rectangle([0, 0, card.width - 1, card.height - 1], 14, fill=WHITE + (245,))
-        card.alpha_composite(m, ((cw - m.width) // 2, pad))
-        lf = fit_font(cd, name, HEADLINE_FONT, cw - 24, 40, min_size=18)
-        ly = m.height + pad + 4
-        cd.rounded_rectangle([8, ly, cw - 9, ly + label_h - 8], 8, fill=NAVY)
-        l, t, r, b = cd.textbbox((0, 0), name, font=lf)
-        cd.text(((cw - (r - l)) / 2 - l, ly + (label_h - 8 - (b - t)) / 2 - t), name, font=lf, fill=WHITE)
-    drop_shadow(base, card, (bx, by), offset=(5, 6), blur=7, opacity=150)
+        lab = label_img(min(cw - 16, max(170, int(meas.textlength(name, font=lf)) + 40)), label_h - 8, [name])
+        ch = pad * 2 + m.height + gap + lab.height
+        mx, my = (cw - m.width) // 2, pad
+        lx, ly = (cw - lab.width) // 2, pad + m.height + gap
+    card = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(card)
+    if S["card"]:
+        cd.rounded_rectangle([0, 0, cw - 1, ch - 1], 14, fill=S["card"])
+        if S["border"]:
+            cd.rounded_rectangle([0, 0, cw - 1, ch - 1], 14, outline=S["border"], width=3)
+    card.alpha_composite(m, (mx, my))
+    card.alpha_composite(lab, (lx, ly))
+    drop_shadow(base, card, (bx, by), offset=(5, 6), blur=7, opacity=170)
 
 
 def render(entry, out_dir):
@@ -410,7 +468,7 @@ def render(entry, out_dir):
     top = place_presenter(base, entry.get("pose", "double-point-right"), entry.get("outline", 0))
     if has_badge:
         h = max(190, min(260, top + 40 - 16))  # may overlap the very top of the head a little
-        draw_state_badge(base, entry, box=(18, 16, 540, h))
+        draw_state_badge(base, entry, box=(18, 16, 540, h), style=entry.get("badge", "card"))
     draw_text_block(base, entry)
     draw_logo(base)
     os.makedirs(out_dir, exist_ok=True)
