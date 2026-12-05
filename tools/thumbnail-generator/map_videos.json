@@ -1,0 +1,14 @@
+[
+  {"video_id": "tIC0x4sxDtI", "area": "Sevier County, TN", "towns": ["Gatlinburg", "Sevierville", "Pittman Center"], "bg": "assets/backgrounds/mountain-valley.jpg", "pose": "double-point-right"},
+  {"video_id": "-N_JqjFy0R4", "area": "Carroll County, MD", "towns": ["Westminster", "Mount Airy", "Sykesville"], "bg": "assets/backgrounds/suburb-river.jpg", "pose": "think-point-up"},
+  {"video_id": "5Xgtfg-Uw4k", "area": "Hood River County, OR", "towns": ["Hood River", "Cascade Locks"], "bg": "assets/backgrounds/mountain-valley.jpg", "pose": "point-right-smile"},
+  {"video_id": "Di5tO99mh9E", "area": "Larimer County, CO", "towns": ["Cache la Poudre", "Big Thompson"], "bg": "assets/backgrounds/mountain-valley.jpg", "pose": "double-point-right"},
+  {"video_id": "LD2b2lPs_5s", "area": "Clearwater & Nez Perce Co., ID", "towns": ["Lewiston", "Weippe"], "bg": "assets/backgrounds/mountain-valley.jpg", "pose": "think-point-up"},
+  {"video_id": "foLx5mEj1fw", "area": "Georgia: 4 Counties", "towns": ["Mitchell", "Grady", "Chatham", "Rabun"], "bg": "assets/backgrounds/farmland-town.jpg", "pose": "point-right-smile"},
+  {"video_id": "jcXSz6Nt71I", "area": "Jefferson County, WV", "towns": ["Charles Town", "Shepherdstown", "Harpers Ferry"], "bg": "assets/backgrounds/suburb-river.jpg", "pose": "double-point-right"},
+  {"video_id": "ltINiV31kT4", "area": "Hardy & Hampshire Co., WV", "towns": ["Wardensville", "Romney", "Capon Bridge"], "bg": "assets/backgrounds/mountain-valley.jpg", "pose": "think-point-up"},
+  {"video_id": "nWnOGt6J_vY", "area": "Allen & Crawford Co., KS", "towns": ["Iola", "Humboldt", "Pittsburg"], "bg": "assets/backgrounds/farmland-town.jpg", "pose": "point-right-smile"},
+  {"video_id": "raQgU1wZCS8", "area": "Labette & Neosho Co., KS", "towns": ["Parsons", "Chanute", "Oswego"], "bg": "assets/backgrounds/farmland-town.jpg", "pose": "double-point-right"},
+  {"video_id": "-QXwl7vWND8", "area": "Franklin County, PA", "towns": ["Southampton Township"], "bg": "assets/backgrounds/farmland-town.jpg", "pose": "think-point-up"},
+  {"video_id": "vZk7h-o4HaM", "area": "4 NJ Townships", "towns": ["Bedminster", "Branchburg", "Hillsborough", "Union Twp"], "bg": "assets/backgrounds/suburb-river.jpg", "pose": "point-right-smile"}
+]
