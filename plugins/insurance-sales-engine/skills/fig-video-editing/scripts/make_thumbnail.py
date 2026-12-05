@@ -182,13 +182,18 @@ def annotate(img, marks):
     """Red circle on the house, yellow boundary line, arrow. Coordinates in 1280x720 space."""
     over = Image.new("RGBA", img.size); d = ImageDraw.Draw(over)
     for m in marks:
-        col = C[m.get("color", "red" if m["type"] in ("circle", "arrow") else "accent")] + (255,)
+        col = C[m.get("color", "red" if m["type"] in ("circle", "arrow", "x") else "accent")] + (255,)
         wdt = m.get("width", 12)
         if m["type"] == "circle":
             (cx, cy), r = m["at"], m.get("r", 90)
             ry = m.get("ry", int(r * 0.75))
             for dw, c in ((wdt + 8, C["white"] + (255,)), (wdt, col)):
                 d.ellipse((cx - r, cy - ry, cx + r, cy + ry), outline=c, width=dw)
+        elif m["type"] == "x":                     # "not covered" cross over an item
+            (cx, cy), r = m["at"], m.get("r", 60)
+            for dw, c in ((wdt * 2 + 10, C["white"] + (255,)), (wdt * 2, col)):
+                d.line((cx - r, cy - r, cx + r, cy + r), fill=c, width=dw)
+                d.line((cx - r, cy + r, cx + r, cy - r), fill=c, width=dw)
         elif m["type"] == "line":
             pts = [tuple(p) for p in m["points"]]
             d.line(pts, fill=(0, 0, 0, 140), width=wdt + 8, joint="curve")
