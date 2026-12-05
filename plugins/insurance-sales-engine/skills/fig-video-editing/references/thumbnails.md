@@ -14,6 +14,13 @@ From 10 breakout videos in flood, home insurance and real estate (videos beating
 
 Our own top three (Zone A vs AE 11.7k views, Building in Flood Zones 9.9k, Is AE Bad? 8.1k) already did 1, 2 and 5. The seven best old thumbnails used seven different looks; this system fixes that.
 
+## Integrated mode (Chris's preferred look, Dec 2026)
+Pasting a cutout always looks pasted; ChatGPT-style thumbnails win because Chris is lit like the scene. So:
+1. Generate the full picture (Chris + scene, no text) with vidIQ `vidiq_image_generate`, passing his sharpened pose photos from the vidIQ library as reference images (`chris-shock.jpg` 0046c871-fdcb-44af-b535-af0c5101a62f, `chris-point-right.jpg` 7890aa8c-0620-4ac0-b768-396e9e8d86a7). Prompt: him on the left third, chest up, the pose, the scene on the right, "cinematic HDR, crisp face, rim light, saturated", "leave top right free for text", "no text, no letters, no logos".
+2. Check the face really looks like Chris; regenerate if not.
+3. Run the builder with no `person`: `"background": "ai.jpg"`, `headline_position` top or bottom, `text_x0` about 620 so the words sit right of him, `box_words`, and the marks.
+The words always come from the builder, so spelling is exact.
+
 ## Chris's pose library
 Photos are in Drive, folder **Headshots-Thumbnails**; `thumbnail-poses.json` lists each pose with its Drive file id, emotion, pointing direction, sharpness and face box. Same black GURU polo in every shot.
 

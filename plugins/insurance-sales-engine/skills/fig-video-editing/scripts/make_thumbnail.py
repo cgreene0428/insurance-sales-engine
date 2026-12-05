@@ -342,7 +342,7 @@ def build(spec):
     if pos == "top":
         box = (spec.get("text_x0", max(440, person_right - 40) if has_person else 50), 18, W - 30, int(H * spec.get("headline_share", 0.5)))
     else:
-        box = (40, int(H * (1 - spec.get("headline_share", 0.34))), W - 40, H - 22)
+        box = (spec.get("text_x0", 40), int(H * (1 - spec.get("headline_share", 0.34))), W - 40, H - 22)
     lay, lines, size = render_headline(spec, box)
     text_bottom = box[1] + lay.height - 20
 
