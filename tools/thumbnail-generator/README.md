@@ -13,7 +13,7 @@ Makes 1280×720 YouTube thumbnails for The Flood Insurance Guru's "New Flood Map
   - "NEW FLOOD MAPS": yellow text on a red banner.
   - Towns strip: navy plate.
   - Hook box: "IN A FLOOD ZONE NOW?" in black on yellow.
-- **Top-left:** zone legend.
+- **Top-left:** state map badge drawn from real county boundaries (`data/counties.json`, US Census via plotly/datasets). The video's counties are yellow, and small ones get a red ring. The old/new zone legend shows only when a video has no `state`.
 - **Top-right:** Guru logo.
 
 ## Setup
@@ -68,6 +68,8 @@ python3 make_thumbnail.py --area "Sevier County, TN" --towns "Gatlinburg,Sevierv
 | `hook` | | Text for the hook box. Default: "IN A FLOOD ZONE NOW?" |
 | `pose` | | Which presenter cutout to use. |
 | `bg` | | Background image. If unset, the script looks for `assets/backgrounds/<video_id>.*`, then `assets/backgrounds/default.*`, and finally draws a flood map. |
-| `legend` | | `false` hides the zone legend. |
+| `state` | | Two-letter state code; draws the state badge. |
+| `counties` | | County FIPS codes to highlight on the badge. |
+| `legend` | | Show the zone legend. Default: only when there is no state badge. |
 
 **Rule for names:** use only names that appear in the video's verified title or transcript. Do not guess at counties or towns.

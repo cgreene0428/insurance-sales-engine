@@ -18,7 +18,9 @@ Entry fields (map_videos.json):
   pose       presenter cutout name in assets/presenter/ (default double-point-right)
   bg         background image path; falls back to assets/backgrounds/<video_id>.*,
              then assets/backgrounds/default.*, then a drawn flood-map background
-  legend     true/false, show the blue/red zone legend (default true)
+  legend     true/false, show the blue/red zone legend (default: only when no state badge)
+  state      two-letter state code; draws the state map badge
+  counties   county FIPS codes to highlight red on the badge
   outline    white outline around the presenter in px (default 0 = none)
 """
 import argparse
@@ -162,7 +164,7 @@ def legibility_gradient(base, start_x=430):
 def place_presenter(base, pose, outline=0):
     path = os.path.join(ASSETS, "presenter", pose + ".png")
     p = Image.open(path).convert("RGBA")
-    target_h = 650
+    target_h = 610
     p = p.resize((int(p.width * target_h / p.height), target_h), Image.LANCZOS)
     max_w = 600
     if p.width > max_w:
@@ -172,6 +174,7 @@ def place_presenter(base, pose, outline=0):
     x = -10
     y = H - p.height + 24  # crop slightly at the bottom edge
     drop_shadow(base, p, (x, y))
+    return y
 
 
 def text_layer(text, f, fill, stroke, stroke_fill=BLACK):
@@ -277,12 +280,137 @@ def draw_legend(base):
     base.alpha_composite(card, (x, y))
 
 
+# ---------- state badge ----------
+
+STATE_FIPS = {"AL": "01", "AK": "02", "AZ": "04", "AR": "05", "CA": "06", "CO": "08", "CT": "09", "DE": "10",
+              "FL": "12", "GA": "13", "HI": "15", "ID": "16", "IL": "17", "IN": "18", "IA": "19", "KS": "20",
+              "KY": "21", "LA": "22", "ME": "23", "MD": "24", "MA": "25", "MI": "26", "MN": "27", "MS": "28",
+              "MO": "29", "MT": "30", "NE": "31", "NV": "32", "NH": "33", "NJ": "34", "NM": "35", "NY": "36",
+              "NC": "37", "ND": "38", "OH": "39", "OK": "40", "OR": "41", "PA": "42", "RI": "44", "SC": "45",
+              "SD": "46", "TN": "47", "TX": "48", "UT": "49", "VT": "50", "VA": "51", "WA": "53", "WV": "54",
+              "WI": "55", "WY": "56"}
+STATE_NAMES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California",
+               "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "FL": "Florida", "GA": "Georgia",
+               "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",
+               "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts",
+               "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana",
+               "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico",
+               "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
+               "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina",
+               "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont",
+               "VA": "Virginia", "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming"}
+_COUNTIES = None
+
+
+def _rings(geom):
+    polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+    return [poly[0] for poly in polys]  # outer rings are enough at badge size
+
+
+def draw_state_badge(base, entry, box=(18, 16, 540, 230)):
+    """White card with the state's county map; the video's counties in red."""
+    global _COUNTIES
+    st = entry.get("state")
+    if not st or st not in STATE_FIPS:
+        return
+    if _COUNTIES is None:
+        _COUNTIES = json.load(open(os.path.join(HERE, "data", "counties.json")))["features"]
+    feats = [f for f in _COUNTIES if f["properties"]["STATE"] == STATE_FIPS[st]]
+    hi = set(entry.get("counties") or [])
+    rings = [(f["id"] in hi, r) for f in feats for r in _rings(f["geometry"])]
+    lons = [x for _, r in rings for x, _ in r]
+    lats = [y for _, r in rings for _, y in r]
+    k = math.cos(math.radians((min(lats) + max(lats)) / 2))
+    gw, gh = (max(lons) - min(lons)) * k, max(lats) - min(lats)
+
+    bx, by, bw, bh = box
+    pad = 12
+    name = STATE_NAMES[st].upper()
+    tall = gh / gw > 0.75  # tall states: name beside the map, not under it
+    label_h = 0 if tall else 50
+    side_w = 0
+    if tall:
+        words = name.split()
+        lf = font(HEADLINE_FONT, 40)
+        side_w = int(max(ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength(w, font=lf) for w in words)) + 34
+    mw, mh = bw - pad * 2 - side_w - 8, bh - label_h - pad * 2 - 8
+    sc = min(mw / gw, mh / gh)
+    mw2, mh2 = int(gw * sc), int(gh * sc)
+    ss = 3  # supersample for smooth edges
+    mg = 24 * ss
+    m = Image.new("RGBA", (mw2 * ss + mg * 2, mh2 * ss + mg * 2), (0, 0, 0, 0))
+    md = ImageDraw.Draw(m)
+
+    def proj(r):
+        return [((x - min(lons)) * k * sc * ss + mg, (max(lats) - y) * sc * ss + mg) for x, y in r]
+
+    for is_hi, r in rings:
+        if not is_hi:
+            md.polygon(proj(r), fill=(206, 220, 238), outline=(170, 188, 210), width=ss)
+    for is_hi, r in rings:
+        if is_hi:
+            md.polygon(proj(r), fill=YELLOW, outline=BLACK, width=ss * 2)
+    # ring small highlighted counties (nearby ones share a ring) so they can't be missed
+    boxes = []
+    for f in feats:
+        if f["id"] in hi:
+            pts = [pt for r in _rings(f["geometry"]) for pt in proj(r)]
+            boxes.append([min(q[0] for q in pts), min(q[1] for q in pts), max(q[0] for q in pts), max(q[1] for q in pts)])
+    groups = []
+    for bb in boxes:
+        for g in groups:
+            if bb[0] < g[2] + 30 * ss and bb[2] > g[0] - 30 * ss and bb[1] < g[3] + 30 * ss and bb[3] > g[1] - 30 * ss:
+                g[:] = [min(g[0], bb[0]), min(g[1], bb[1]), max(g[2], bb[2]), max(g[3], bb[3])]
+                break
+        else:
+            groups.append(list(bb))
+    for g in groups:
+        size = max(g[2] - g[0], g[3] - g[1])
+        if size < 40 * ss:
+            cx, cy = (g[0] + g[2]) / 2, (g[1] + g[3]) / 2
+            rad = size / 2 + 9 * ss
+            md.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=RED, width=4 * ss)
+    m = m.resize((m.width // ss, m.height // ss), Image.LANCZOS)
+    m = m.crop(m.getbbox())
+
+    if tall:
+        card = Image.new("RGBA", (m.width + pad * 2 + side_w, m.height + pad * 2), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(card)
+        cd.rounded_rectangle([0, 0, card.width - 1, card.height - 1], 14, fill=WHITE + (245,))
+        card.alpha_composite(m, (pad, pad))
+        lx0 = m.width + pad + 6
+        cd.rounded_rectangle([lx0, pad, card.width - 9, card.height - pad - 1], 8, fill=NAVY)
+        lines = name.split()
+        lh = lf.size + 6
+        ty = (card.height - lh * len(lines)) / 2
+        for w in lines:
+            l, t, r, b = cd.textbbox((0, 0), w, font=lf)
+            cd.text((lx0 + (card.width - 9 - lx0 - (r - l)) / 2 - l, ty - t + 3), w, font=lf, fill=WHITE)
+            ty += lh
+    else:
+        cw = max(m.width + pad * 2, 170)
+        card = Image.new("RGBA", (cw, m.height + label_h + pad * 2), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(card)
+        cd.rounded_rectangle([0, 0, card.width - 1, card.height - 1], 14, fill=WHITE + (245,))
+        card.alpha_composite(m, ((cw - m.width) // 2, pad))
+        lf = fit_font(cd, name, HEADLINE_FONT, cw - 24, 40, min_size=18)
+        ly = m.height + pad + 4
+        cd.rounded_rectangle([8, ly, cw - 9, ly + label_h - 8], 8, fill=NAVY)
+        l, t, r, b = cd.textbbox((0, 0), name, font=lf)
+        cd.text(((cw - (r - l)) / 2 - l, ly + (label_h - 8 - (b - t)) / 2 - t), name, font=lf, fill=WHITE)
+    drop_shadow(base, card, (bx, by), offset=(5, 6), blur=7, opacity=150)
+
+
 def render(entry, out_dir):
     base = load_background(entry)
     legibility_gradient(base)
-    if entry.get("legend", True):
+    has_badge = entry.get("state") in STATE_FIPS
+    if entry.get("legend", not has_badge):
         draw_legend(base)
-    place_presenter(base, entry.get("pose", "double-point-right"), entry.get("outline", 0))
+    top = place_presenter(base, entry.get("pose", "double-point-right"), entry.get("outline", 0))
+    if has_badge:
+        h = max(190, min(260, top + 40 - 16))  # may overlap the very top of the head a little
+        draw_state_badge(base, entry, box=(18, 16, 540, h))
     draw_text_block(base, entry)
     draw_logo(base)
     os.makedirs(out_dir, exist_ok=True)
