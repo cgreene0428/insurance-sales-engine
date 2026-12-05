@@ -22,7 +22,7 @@ Makes 1280×720 YouTube thumbnails for The Flood Insurance Guru's "New Flood Map
 pip install pillow "rembg[cpu]"   # rembg is only needed to make new cutouts
 ```
 
-The assets live in `assets/`. They are kept out of git because this repo is public:
+The logo and font are committed. Presenter photos and backgrounds are gitignored because this repo is public:
 
 | Path | What | Source (Google Drive) |
 |---|---|---|
