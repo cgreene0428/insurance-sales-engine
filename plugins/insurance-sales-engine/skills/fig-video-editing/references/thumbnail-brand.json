@@ -1,0 +1,13 @@
+{
+  "colors": {
+    "navy": "#003087",
+    "navy_dark": "#040F28",
+    "cyan": "#009CDE",
+    "accent": "#FFD400",
+    "white": "#FFFFFF",
+    "red": "#E3121B"
+  },
+  "font": "/usr/share/fonts/opentype/inter/Inter-Black.otf",
+  "max_headline_words": 5,
+  "banned_words": []
+}

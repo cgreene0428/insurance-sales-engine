@@ -1,6 +1,6 @@
 ---
 name: fig-video-editing
-description: "Use instead of video-making when editing Flood Insurance Guru videos: raw iPhone footage, jump cuts, intro and outro placement, logo, name lower third, graphics, B-roll, captions, redacted policy documents, and the YouTube, Facebook, TikTok and Reels versions."
+description: "Use instead of video-making when editing Flood Insurance Guru videos or making their YouTube thumbnails: raw iPhone footage, jump cuts, intro and outro placement, logo, name lower third, graphics, B-roll, captions, redacted policy documents, thumbnails, and the YouTube, Facebook, TikTok and Reels versions."
 ---
 
 # Flood Insurance Guru video editing
@@ -18,7 +18,8 @@ Follow the built-in video-making skill for rendering mechanics (one full render 
 7. **Sound.** A soft whoosh on bigger moves only (section cards, panel slide-in, B-roll cuts). Never a click, pop or tick under text or list items. Music only on the intro and outro.
 8. **Pre-render check** (below), then preview busy frames, then one full render.
 9. **Verify the render** with `scripts/verify.sh <final.mp4>`.
-10. **Platform versions.** Once the main edit is approved, make all four by default (`references/platform-versions.md`). Burned-in captions come from `scripts/make_captions.py`.
+10. **Thumbnail.** Build it with `scripts/make_thumbnail.py` (`references/thumbnails.md`). Its headline matches the title the video opens on.
+11. **Platform versions.** Once the main edit is approved, make all four by default (`references/platform-versions.md`). Burned-in captions come from `scripts/make_captions.py`.
 
 ## Pre-render check (every item, every time)
 
@@ -37,6 +38,7 @@ Follow the built-in video-making skill for rendering mechanics (one full render 
 ## Deliverables
 
 - The rendered files for each platform.
+- The thumbnail (1280x720 JPG) plus two or three variants for YouTube Test & Compare.
 - `.srt` captions for YouTube (`scripts/make_captions.py --srt`).
 - A credit line for the YouTube description listing the Pexels photographers used (optional; Pexels doesn't require it).
 
@@ -49,5 +51,6 @@ Follow the built-in video-making skill for rendering mechanics (one full render 
 | `references/platform-versions.md` | Making the Facebook, TikTok and Reels versions |
 | `references/captions.md` | Burning in captions or writing the .srt |
 | `references/policy-documents.md` | Any policy document appears on screen |
+| `references/thumbnails.md` | Making the YouTube thumbnail (brand settings in `thumbnail-brand.json`) |
 | `references/channel-style.md` | Why these rules exist: what the top videos did, past mistakes |
 | `references/research-log.md` | Re-checking what top creators do; append new findings here |
