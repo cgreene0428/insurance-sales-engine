@@ -1,6 +1,26 @@
 # Thumbnails
 
-Every Flood Insurance Guru thumbnail is built with `scripts/make_thumbnail.py`, so they all look like one channel and every word is spelled exactly as written. Image models may make a background scene, never the text, Chris, or the numbers.
+Every Flood Insurance Guru thumbnail is finished with `scripts/make_thumbnail.py`, so they all look like one channel and every word is spelled exactly as written. An image model may draw the scene and Chris in it (integrated mode, below), never the text or the numbers.
+
+## House style (what Chris picked, Dec 2026)
+Four rounds on "What Flood Insurance Won't Pay For", then two more videos, settled this. Start every thumbnail here:
+1. **Integrated, not pasted.** Chris drawn into the scene by the image model from his reference photos, lit like the scene (rim light, cinematic HDR). Cutout-on-photo was rejected twice as "not attention-catching" and "ChatGPT does better".
+2. **Chris bright.** Always `lift` about 1.3 to 1.5 with `lift_region` about 0.42; ask the model for "face brightly lit from the front". "I look too dark" was the one note on the round he liked.
+3. **Left third Chris, right two thirds the story.** Chest up, big face, a clear emotion: shock for a loss, frustrated for a hassle, a knowing smile while pointing for the answer, the phone held up for "AI got it wrong".
+4. **Headline top right, 2 to 5 words on two lines**, white with a dark outline, the key word in a solid red block (`box_words`), sometimes the last word in yellow. Chris asked for more words than the 2-word versions.
+5. **One proof on the scene:** red circle on the thing at stake (the detached garage, the car), a red DENIED `stamp`, a yellow dashed BFE `line` with a `tag`, or a row of `items` tiles with red X's when the topic is a list of exclusions (Chris asked for the row).
+6. **A dramatic sky:** storm clouds with sun breaking through, or a sunset; brown floodwater; US suburban homes.
+7. **Accurate before loud.** Never claim more than the video says: "IS YOUR GARAGE COVERED?" not "YOUR GARAGE ISN'T COVERED"; never cross out something the policy covers (the old ChatGPT thumbnail crossed out living expenses, which his private policy pays).
+
+Live picks (Dec 6 2026):
+
+| Video | Live | Test & Compare variants | Winner |
+|---|---|---|---|
+| What Flood Insurance Won't Pay For (PtYZeTT3xqA) | E2 "WON'T PAY FOR THIS?" pointing + item row | E1 shock "FLOOD WON'T PAY FOR THIS?", E3 "$0 FOR ANY OF THIS?" | pending |
+| Do You Need 1 Foot Above BFE to Change Your Flood Zone? (SPThsnJkXwc) | G2 "AI GOT THIS WRONG" phone held up | G1 "NEED 1 FOOT ABOVE BFE?" BFE line, G3 "INCHES NOT A FOOT" | pending |
+| Flood Insurance Denied: Why Your Home Loan Closing Is Delayed (hUIXqDq3W30) | H2 "CLOSING DELAYED!" DENIED stamp | H1 "IS YOUR GARAGE COVERED?", H3 "1 POLICY ISN'T ENOUGH" | pending |
+
+When a test ends, fill in the winner (vidIQ `vidiq_youtube_ab_test_list`, needs the vidIQ extension) and move any lesson into the list above. Specs and source images for every variant are in `thumbnails/<videoId>/` at the repo root.
 
 ## What converts (Dec 2026 research, see research-log.md)
 From 10 breakout videos in flood, home insurance and real estate (videos beating their channel average 4x to 1000x) and vidIQ's thumbnail changes that doubled views per hour:
@@ -16,7 +36,7 @@ Our own top three (Zone A vs AE 11.7k views, Building in Flood Zones 9.9k, Is AE
 
 ## Integrated mode (Chris's preferred look, Dec 2026)
 Pasting a cutout always looks pasted; ChatGPT-style thumbnails win because Chris is lit like the scene. So:
-1. Generate the full picture (Chris + scene, no text) with vidIQ `vidiq_image_generate`, passing his sharpened pose photos from the vidIQ library as reference images (`chris-shock.jpg` 0046c871-fdcb-44af-b535-af0c5101a62f, `chris-point-right.jpg` 7890aa8c-0620-4ac0-b768-396e9e8d86a7). Prompt: him on the left third, chest up, the pose, the scene on the right, "cinematic HDR, crisp face, rim light, saturated", "leave top right free for text", "no text, no letters, no logos".
+1. Generate the full picture (Chris + scene, no text) with vidIQ `vidiq_image_generate`, passing his sharpened pose photos from the vidIQ library as reference images (`chris-shock.jpg` 0046c871-fdcb-44af-b535-af0c5101a62f, `chris-point-right.jpg` 7890aa8c-0620-4ac0-b768-396e9e8d86a7, `chris-think-point-up.jpg` e03ff26f-0470-422b-b346-295ed2d1fb20). Prompt: him on the left third, chest up, the pose, the scene on the right, "cinematic HDR, crisp face, rim light, saturated", "leave top right free for text", "no text, no letters, no logos".
 2. Check the face really looks like Chris; regenerate if not.
 3. Run the builder with no `person`: `"background": "ai.jpg"`, `headline_position` top or bottom, `text_x0` about 620 so the words sit right of him, `box_words`, and the marks.
 The words always come from the builder, so spelling is exact.
@@ -84,9 +104,10 @@ Marks (1280x720 coordinates): `tag` (`text`, `at`, `size`: a label such as BFE),
 In order: a frame from the video's own location; a real photo of the property type; an aerial of a flooded US neighborhood (best with a yellow zone line and a red circle); a FEMA map screenshot; an AI scene ("no text, no people, US suburban homes, flooding"), checked for US look and no text.
 
 ## Steps
-1. Pick the pose and setup from the table; write three headline options and keep the one that reads fastest.
-2. Gather the background (and second background or proof photo if needed). Plan marks on the scene.
-3. `python3 scripts/make_thumbnail.py spec.json thumb.jpg` writes the 1280x720 JPG (under YouTube's 2 MB limit) and `thumb_check.jpg`.
-4. Open `thumb_check.jpg`: headline and proof readable at phone size (320x180), headline at sidebar size (168x94), contrast holds in grayscale.
-5. Optional: vidIQ `score_thumbnail` (a hint, not a verdict).
-6. Make two or three variants for YouTube Test & Compare, changing one thing each: headline, pose, or proof.
+1. Read the transcript (vidIQ `vidiq_video_transcript`); pick the stake and the proof. Write three headline options, each a different angle (the question, the hook the video opens on, the answer).
+2. Generate three integrated pictures in one `vidiq_image_generate` call (about 12 credits each), one per angle, with the reference photos. Check the faces.
+3. Write a spec per picture: `background`, `lift`, headline, `box_words`, `text_x0`, and the proof mark.
+4. `python3 scripts/make_thumbnail.py spec.json thumb.jpg` writes the 1280x720 JPG (under YouTube's 2 MB limit) and `thumb_check.jpg`.
+5. Open `thumb_check.jpg`: headline and proof readable at phone size (320x180), headline at sidebar size (168x94), contrast holds in grayscale.
+6. Show Chris all three (the review page works well); he picks one, the other two go to YouTube Test & Compare (set up by hand in YouTube Studio; no tool can start a test).
+7. Save specs, source pictures and JPGs in `thumbnails/<videoId>/`, commit and push; set the pick with vidIQ `vidiq_update_video_thumbnail` using the file's raw GitHub URL.
