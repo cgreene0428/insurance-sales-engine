@@ -8,7 +8,7 @@ cyan, each phrase pops from 85% to 100% over 0.09 s.
 SRT (YouTube upload): sentence-sized lines in normal case.
 
 Usage:
-  make_captions.py words.json out.ass --format 9x16|4x5 [--y PX] [--ban "A,B"]
+  make_captions.py words.json out.ass --format 9x16|4x5|16x9 [--y PX] [--ban "A,B"]
   make_captions.py words.json out.srt --srt [--ban "A,B"]
 
 words.json: [{"word": "This", "start": 0.12, "end": 0.30}, ...] on the EDITED
@@ -25,6 +25,7 @@ FORMATS = {
     # play_res, font size, default caption centre y (under the video square)
     "9x16": ((1080, 1920), 96, 1540),   # under the square (y 380-1460), above the bottom 300px
     "4x5": ((1080, 1350), 78, 1180),    # captions over the bottom of the video
+    "16x9": ((1920, 1080), 72, 960),    # landscape long-form: lower third, centred
 }
 MAX_WORDS, MAX_CHARS, MAX_GAP = 3, 18, 0.45
 SENTENCE_END = re.compile(r"[.!?]$")
