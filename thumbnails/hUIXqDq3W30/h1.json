@@ -1,0 +1,24 @@
+{
+ "background": "h1bg.jpg",
+ "lift": 1.35,
+ "lift_region": 0.4,
+ "headline": "IS YOUR GARAGE | COVERED?",
+ "box_words": {
+  "COVERED?": "red"
+ },
+ "headline_position": "top",
+ "text_x0": 560,
+ "headline_share": 0.42,
+ "marks": [
+  {
+   "type": "circle",
+   "at": [
+    1139,
+    378
+   ],
+   "r": 125,
+   "ry": 80,
+   "width": 13
+  }
+ ]
+}

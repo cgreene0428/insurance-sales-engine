@@ -224,7 +224,7 @@ def annotate(img, marks):
     """Red circle on the house, yellow boundary line, arrow. Coordinates in 1280x720 space."""
     over = Image.new("RGBA", img.size); d = ImageDraw.Draw(over)
     for m in marks:
-        col = C[m.get("color", "red" if m["type"] in ("circle", "arrow", "x") else "accent")] + (255,)
+        col = C[m.get("color", "red" if m["type"] in ("circle", "arrow", "x", "stamp") else "accent")] + (255,)
         wdt = m.get("width", 12)
         if m["type"] == "circle":
             (cx, cy), r = m["at"], m.get("r", 90)
@@ -249,6 +249,14 @@ def annotate(img, marks):
             else:
                 d.line(pts, fill=(0, 0, 0, 140), width=wdt + 8, joint="curve")
                 d.line(pts, fill=col, width=wdt, joint="curve")
+        elif m["type"] == "stamp":                 # rubber stamp, e.g. DENIED, tilted
+            f = font(m.get("size", 90)); l, t, r, b = f.getbbox(m["text"]); pad = int(m.get("size", 90) * 0.28)
+            st = Image.new("RGBA", (r - l + pad * 2, b - t + pad * 2)); sd = ImageDraw.Draw(st)
+            bw = max(8, m.get("size", 90) // 10)
+            sd.rounded_rectangle((bw // 2, bw // 2, st.width - bw // 2, st.height - bw // 2), pad // 2, fill=(255, 255, 255, 215), outline=col, width=bw)
+            sd.text((pad - l, pad - t), m["text"], font=f, fill=col)
+            st = st.rotate(m.get("angle", 12), expand=True, resample=Image.BICUBIC)
+            over.alpha_composite(st, (int(m["at"][0] - st.width / 2), int(m["at"][1] - st.height / 2)))
         elif m["type"] == "tag":                   # text label on the scene, e.g. "BFE" on the line
             tg = pill(m["text"], m.get("size", 44), C[m.get("color", "accent")], fg=C[m.get("fg", "navy_dark")])
             over.alpha_composite(tg, (int(m["at"][0]), int(m["at"][1])))
