@@ -1,0 +1,54 @@
+"""Builds the object graph from settings (one place, so tests can swap parts)."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from typing import Any
+
+from .config import Mapping, Settings
+from .extraction import ClaudeExtractor, Extractor, ScriptedExtractor
+from .hubspot import FakeHubSpot, GuardedHubSpot, HubSpotREST
+from .outbound import Outbound
+from .processor import InboundProcessor
+from .research import FemaNfhlProvider, HTTPAgentProvider, ResearchProvider, ResearchService
+from .store import Store
+
+
+@dataclass
+class App:
+    settings: Settings
+    mapping: Mapping
+    store: Store
+    hs: GuardedHubSpot
+    processor: InboundProcessor
+    research: ResearchService
+
+
+def build(settings: Settings | None = None, mapping: Mapping | None = None, store: Store | None = None,
+          hubspot: Any = None, extractor: Extractor | None = None,
+          providers: list[ResearchProvider] | None = None) -> App:
+    settings = settings or Settings.from_env()
+    blockers = settings.production_blockers()
+    if blockers:
+        raise RuntimeError("live mode refused: " + "; ".join(blockers))
+    mapping = mapping or Mapping.load()
+    store = store or Store(settings.database_path)
+    if hubspot is None:
+        hubspot = HubSpotREST(settings.hubspot_access_token, settings.hubspot_base_url) \
+            if settings.hubspot_access_token else FakeHubSpot()
+    contact_allow = [c.strip() for c in os.environ.get("QR_TEST_CONTACT_ALLOWLIST", "").split(",") if c.strip()]
+    hs = GuardedHubSpot(hubspot, store, settings.mode, settings.test_deal_allowlist, contact_allow)
+    if extractor is None:
+        extractor = ClaudeExtractor(settings, mapping) if settings.extraction_enabled else ScriptedExtractor()
+    if providers is None:
+        providers = []
+        if os.environ.get("QR_ENABLE_FEMA_RESEARCH", "").lower() == "true":
+            providers.append(FemaNfhlProvider())
+        if os.environ.get("QR_RESEARCH_AGENT_URL"):
+            providers.append(HTTPAgentProvider(os.environ["QR_RESEARCH_AGENT_URL"],
+                                               os.environ.get("QR_RESEARCH_AGENT_TOKEN"),
+                                               {f for f, v in mapping.fields.items() if v.get("researchable")}))
+    outbound = Outbound(hs, store, settings, mapping)
+    research = ResearchService(hs, store, settings, mapping, providers, outbound)
+    processor = InboundProcessor(hs, store, settings, mapping, extractor)
+    return App(settings, mapping, store, hs, processor, research)

@@ -1,0 +1,175 @@
+"""Runtime settings (from environment) and the property mapping (from JSON).
+
+No credential has a default. Nothing in this module prints a secret value.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .phone import normalize_phone
+
+DEFAULT_MAPPING_PATH = Path(__file__).resolve().parents[2] / "config" / "property_mapping.json"
+
+MODES = ("dry_run", "sandbox", "live")
+
+
+def _bool(name: str, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _list(name: str) -> list[str]:
+    raw = os.environ.get(name, "")
+    return [p.strip() for p in raw.split(",") if p.strip()]
+
+
+@dataclass
+class Settings:
+    mode: str = "dry_run"
+    live_mode_approved: bool = False
+    restricted_account_rules_confirmed: bool = False
+
+    hubspot_access_token: str | None = None
+    hubspot_base_url: str = "https://api.hubapi.com"
+
+    aircall_webhook_token: str | None = None
+    aircall_webhook_path_secret: str | None = None
+    aircall_api_id: str | None = None
+    aircall_api_token: str | None = None
+    approved_sms_number: str = "+18666941514"
+    excluded_sms_numbers: list[str] = field(default_factory=list)
+
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: str = "medium"
+    extraction_enabled: bool = True
+
+    database_path: str = "quote_recovery.sqlite3"
+    test_deal_allowlist: list[str] = field(default_factory=list)
+    approved_consent_form_ids: list[str] = field(default_factory=list)
+    consent_phone_match_window_seconds: int = 600
+    insured_association_type_ids: list[str] = field(default_factory=list)
+
+    excluded_owner_ids: list[str] = field(default_factory=list)
+    exclusion_property_rules: list[dict[str, Any]] = field(default_factory=list)
+
+    research_max_age_days: int = 7
+    request_cooldown_hours: int = 72
+    correlation_window_days: int = 30
+    max_job_attempts: int = 5
+    lock_ttl_seconds: int = 300
+    quoting_agent_trigger_url: str | None = None
+    move_to_need_info_stage_on_release: bool = False
+    review_task_owner_id: str | None = None
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        mode = os.environ.get("QR_MODE", "dry_run").strip()
+        if mode not in MODES:
+            raise ValueError(f"QR_MODE must be one of {MODES}")
+        rules_raw = os.environ.get("QR_EXCLUSION_PROPERTY_RULES", "").strip()
+        rules = json.loads(rules_raw) if rules_raw else [
+            # Renewals are excluded by default; sold-book / restricted rules must be added.
+            {"property": "dealtype", "operator": "eq", "value": "existingbusiness"}
+        ]
+        s = cls(
+            mode=mode,
+            live_mode_approved=_bool("QR_LIVE_MODE_APPROVED"),
+            restricted_account_rules_confirmed=_bool("QR_RESTRICTED_ACCOUNT_RULES_CONFIRMED"),
+            hubspot_access_token=os.environ.get("HUBSPOT_ACCESS_TOKEN") or None,
+            hubspot_base_url=os.environ.get("HUBSPOT_BASE_URL", "https://api.hubapi.com"),
+            aircall_webhook_token=os.environ.get("AIRCALL_WEBHOOK_TOKEN") or None,
+            aircall_webhook_path_secret=os.environ.get("AIRCALL_WEBHOOK_PATH_SECRET") or None,
+            aircall_api_id=os.environ.get("AIRCALL_API_ID") or None,
+            aircall_api_token=os.environ.get("AIRCALL_API_TOKEN") or None,
+            approved_sms_number=normalize_phone(os.environ.get("QR_APPROVED_SMS_NUMBER", "+18666941514")) or "",
+            excluded_sms_numbers=[n for n in (normalize_phone(x) for x in _list("QR_EXCLUDED_SMS_NUMBERS")) if n],
+            anthropic_model=os.environ.get("QR_ANTHROPIC_MODEL", "claude-opus-5-5"),
+            anthropic_effort=os.environ.get("QR_ANTHROPIC_EFFORT", "medium"),
+            extraction_enabled=_bool("QR_EXTRACTION_ENABLED", True),
+            database_path=os.environ.get("QR_DATABASE_PATH", "quote_recovery.sqlite3"),
+            test_deal_allowlist=_list("QR_TEST_DEAL_ALLOWLIST"),
+            approved_consent_form_ids=_list("QR_APPROVED_CONSENT_FORM_IDS"),
+            consent_phone_match_window_seconds=int(os.environ.get("QR_CONSENT_PHONE_MATCH_WINDOW_SECONDS", "600")),
+            insured_association_type_ids=_list("QR_INSURED_ASSOCIATION_TYPE_IDS"),
+            excluded_owner_ids=_list("QR_EXCLUDED_OWNER_IDS"),
+            exclusion_property_rules=rules,
+            research_max_age_days=int(os.environ.get("QR_RESEARCH_MAX_AGE_DAYS", "7")),
+            request_cooldown_hours=int(os.environ.get("QR_REQUEST_COOLDOWN_HOURS", "72")),
+            correlation_window_days=int(os.environ.get("QR_CORRELATION_WINDOW_DAYS", "30")),
+            max_job_attempts=int(os.environ.get("QR_MAX_JOB_ATTEMPTS", "5")),
+            lock_ttl_seconds=int(os.environ.get("QR_LOCK_TTL_SECONDS", "300")),
+            quoting_agent_trigger_url=os.environ.get("QR_QUOTING_AGENT_TRIGGER_URL") or None,
+            move_to_need_info_stage_on_release=_bool("QR_MOVE_TO_NEED_INFO_STAGE_ON_RELEASE"),
+            review_task_owner_id=os.environ.get("QR_REVIEW_TASK_OWNER_ID") or None,
+        )
+        return s
+
+    def production_blockers(self) -> list[str]:
+        """Reasons live mode must refuse to run. Empty list means OK."""
+        out: list[str] = []
+        if self.mode != "live":
+            return out
+        if not self.live_mode_approved:
+            out.append("QR_LIVE_MODE_APPROVED is not true (owner approval required)")
+        if not self.restricted_account_rules_confirmed:
+            out.append("restricted / sold-book exclusion rules not confirmed (QR_RESTRICTED_ACCOUNT_RULES_CONFIRMED)")
+        if not self.approved_consent_form_ids:
+            out.append("QR_APPROVED_CONSENT_FORM_IDS is empty: no consent can be verified")
+        if not self.hubspot_access_token:
+            out.append("HUBSPOT_ACCESS_TOKEN not set")
+        if not self.aircall_webhook_token:
+            out.append("AIRCALL_WEBHOOK_TOKEN not set")
+        if self.approved_sms_number != "+18666941514":
+            out.append("approved SMS number is not +1 866-694-1514")
+        return out
+
+
+class Mapping:
+    """Typed accessor over config/property_mapping.json."""
+
+    def __init__(self, data: dict[str, Any]):
+        self.data = data
+        self.fields: dict[str, dict[str, Any]] = data["fields"]
+        self.pipeline_id: str = data["pipeline_id"]
+        self.monitored_stage_ids: set[str] = set(data["monitored_stage_ids"])
+        self.excluded_stage_ids: dict[str, str] = dict(data["excluded_stage_ids"])
+        self.quoting_queue_stage_id: str = data["quoting_queue_stage_id"]
+        self.required: list[str] = list(data["required_for_quote"])
+        self.contact: dict[str, Any] = data["contact_properties"]
+        self.control: dict[str, Any] = data["control_properties"]
+        self.non_insured_roles: set[str] = set(data.get("non_insured_roles", []))
+
+    @classmethod
+    def load(cls, path: str | os.PathLike | None = None) -> "Mapping":
+        p = Path(path) if path else Path(os.environ.get("QR_MAPPING_PATH", DEFAULT_MAPPING_PATH))
+        with open(p, encoding="utf-8") as fh:
+            return cls(json.load(fh))
+
+    def prop(self, logical: str) -> str:
+        return self.fields[logical]["hubspot_property"]
+
+    def ctl(self, key: str) -> str:
+        return self.control[key]["name"]
+
+    def deal_read_properties(self, extra: list[str] | None = None) -> list[str]:
+        props = {"dealname", "dealstage", "pipeline", "dealtype", "hubspot_owner_id",
+                 "hs_lastmodifieddate", "closedate", *(extra or [])}
+        for f in self.fields.values():
+            props.add(f["hubspot_property"])
+            props.update(f.get("also_write", []))
+            props.update(f.get("alternate_source_properties", {}).keys())
+            props.update(f.get("side_effects", {}).keys())
+        props.update(c["name"] for c in self.control.values())
+        return sorted(props)
+
+    def requestable(self, logical: str) -> bool:
+        return bool(self.fields[logical].get("customer_requestable"))
+
+    def writable_from_sms(self) -> list[str]:
+        return [k for k, v in self.fields.items() if v.get("writable_from_sms")]

@@ -1,0 +1,139 @@
+{
+  "_comment": "Logical field -> verified HubSpot internal property. Verified against portal 4691183 via the HubSpot properties API on 2026-12-12. 'missing_information_value' is the API value of the existing multi-select deal property missing_information (labels are NOT API values).",
+  "portal_id": 4691183,
+  "pipeline_id": "21474972",
+  "monitored_stage_ids": {
+    "51423834": "Quote Requested",
+    "231993213": "Quote Requested-Need Additional Information",
+    "1457083701": "Need Info: Missing Address",
+    "1457083702": "Need Info: Missing Building Info"
+  },
+  "excluded_stage_ids": {
+    "51428203": "New Risk Verification",
+    "51428204": "Closed Won",
+    "51428205": "Closed Lost"
+  },
+  "quoting_queue_stage_id": "51423834",
+  "quote_ready_stage_id": "52438531",
+  "control_properties": {
+    "missing_information": {"name": "missing_information", "type": "enumeration", "multi": true},
+    "missing_information_summary": {"name": "missing_information_summary", "type": "string"},
+    "missing_info_owner": {"name": "missing_info_owner", "type": "enumeration", "values": ["insured", "agency_research", "carrier", "lender"]},
+    "blocked_reason": {"name": "blocked_reason", "type": "enumeration", "values": ["missing_insured_info", "awaiting_nfip", "awaiting_uw", "awaiting_ec", "awaiting_carrier", "cbra_ineligible"]},
+    "data_last_researched": {"name": "data_last_researched", "type": "date"},
+    "effective_date_assumed": {"name": "effective_date_assumed", "type": "enumeration", "values": ["true", "false"]},
+    "sms_info_request_id": {"name": "sms_info_request_id", "type": "string", "proposed_new": true},
+    "sms_info_request_status": {"name": "sms_info_request_status", "type": "enumeration", "proposed_new": true,
+      "values": ["released", "reply_received", "human_review", "completed", "suppressed", "not_eligible_for_sms"]}
+  },
+  "contact_properties": {
+    "consent": "sms_receiving_allowed",
+    "consent_true_value": "true",
+    "recipient_phone": "phone",
+    "alternate_phones": ["mobilephone"],
+    "role": "are_you_a_",
+    "opt_out_signals": [
+      {"property": "sakari_opt_out", "rule": "has_value"},
+      {"property": "salesmsg_opt_out_date", "rule": "has_value"},
+      {"property": "salesmsg_opt_in_status", "rule": "equals", "value": "Unsubscribed"}
+    ]
+  },
+  "non_insured_roles": ["Realtor", "Lender", "Insurance Agent"],
+  "fields": {
+    "street_address": {
+      "hubspot_property": "purchasing_address", "type": "string",
+      "missing_information_value": "street_address",
+      "customer_phrase": "the full street address of the property (including city, state and ZIP)",
+      "customer_requestable": true, "researchable": false, "writable_from_sms": true,
+      "validation": {"min_length": 10, "must_contain_digit": true}
+    },
+    "property_type": {
+      "hubspot_property": "property_type", "type": "enumeration",
+      "missing_information_value": "property_type",
+      "customer_phrase": "whether the property is a house, a condo or a commercial building",
+      "customer_requestable": true, "researchable": false, "writable_from_sms": true,
+      "allowed_values": ["Residential", "Commercial", "Condo"],
+      "synonyms": {"Residential": ["house", "home", "single family", "single-family", "residential", "townhouse", "duplex"],
+                   "Condo": ["condo", "condominium", "unit in a condo"],
+                   "Commercial": ["commercial", "business", "office", "retail", "warehouse"]}
+    },
+    "occupancy": {
+      "hubspot_property": "property_type_primarysecondaryrental", "type": "enumeration",
+      "alternate_source_properties": {"occupancy": {"Primary residence": "Primary", "Secondary residence": "Secondary", "Rental property": "Rental"}},
+      "missing_information_value": "property_type",
+      "customer_phrase": "whether it is your primary home, a second home or a rental",
+      "customer_requestable": true, "researchable": false, "writable_from_sms": true,
+      "allowed_values": ["Primary", "Secondary", "Rental"],
+      "synonyms": {"Primary": ["primary", "i live there", "live in it", "my home", "full time", "full-time", "main home"],
+                   "Secondary": ["second home", "secondary", "vacation home", "seasonal", "part time", "part-time"],
+                   "Rental": ["rental", "rent it out", "tenant", "tenants", "investment property", "rented"]}
+    },
+    "year_built": {
+      "hubspot_property": "year_built", "type": "year_string",
+      "missing_information_value": "year_built",
+      "customer_phrase": "the year your home was built",
+      "customer_requestable": true, "researchable": true, "writable_from_sms": true,
+      "validation": {"min": 1700, "max_offset_years": 1}
+    },
+    "square_footage": {
+      "hubspot_property": "building_square_footgae", "type": "number",
+      "_note": "Misspelled key is the live one. 'square_footage' on deals is labelled '(do not use)'.",
+      "missing_information_value": "square_footage",
+      "customer_phrase": "your building's square footage",
+      "customer_requestable": true, "researchable": true, "writable_from_sms": true,
+      "validation": {"min": 100, "max": 100000}
+    },
+    "foundation_type": {
+      "hubspot_property": "foundation_type", "type": "canonical_string",
+      "_note": "HubSpot type is free text; existing values are inconsistent ('Crawl space', 'Crawlspace', 'Footing (per ... record)'). Values below are this service's canonical write values - CONFIRM before production.",
+      "missing_information_value": "foundation_type",
+      "customer_phrase": "your foundation type (slab, crawl space, basement or piers)",
+      "customer_requestable": true, "researchable": true, "writable_from_sms": true,
+      "allowed_values": ["Slab", "Crawl space", "Basement", "Piers/Posts/Pilings", "Elevated (solid walls)"],
+      "synonyms": {"Slab": ["slab", "slab on grade", "concrete slab", "on grade"],
+                   "Crawl space": ["crawl space", "crawlspace", "crawl-space", "crawl"],
+                   "Basement": ["basement", "finished basement", "unfinished basement", "walkout basement"],
+                   "Piers/Posts/Pilings": ["piers", "pier", "pilings", "piling", "posts", "stilts", "raised on piers", "on stilts"],
+                   "Elevated (solid walls)": ["elevated on solid walls", "solid foundation walls", "stem wall", "stemwall"]}
+    },
+    "construction_type": {
+      "hubspot_property": "construction_type", "type": "canonical_string",
+      "missing_information_value": "construction_type",
+      "customer_phrase": "what the building is made of (wood frame, brick or block)",
+      "customer_requestable": true, "researchable": true, "writable_from_sms": true,
+      "allowed_values": ["Frame", "Masonry", "Brick veneer", "Concrete block", "Manufactured/Mobile"],
+      "synonyms": {"Frame": ["wood frame", "frame", "wood", "stick built", "stick-built", "vinyl siding"],
+                   "Masonry": ["masonry", "solid brick", "stone"],
+                   "Brick veneer": ["brick veneer", "brick"],
+                   "Concrete block": ["concrete block", "cinder block", "cbs", "block"],
+                   "Manufactured/Mobile": ["mobile home", "manufactured", "trailer", "modular"]}
+    },
+    "number_of_floors": {
+      "hubspot_property": "number_of_stories", "type": "integer",
+      "_note": "Existing Quoting Agent captures stories in its note only. Writing number_of_stories is configurable: set writable_from_sms=false to keep the old behaviour.",
+      "missing_information_value": "number_of_floors",
+      "customer_phrase": "the number of floors in your building",
+      "customer_requestable": true, "researchable": true, "writable_from_sms": true,
+      "validation": {"min": 1, "max": 10}
+    },
+    "effective_date": {
+      "hubspot_property": "effective_date", "type": "date_string",
+      "_note": "HubSpot type is string with mixed formats; this service writes YYYY-MM-DD and sets effective_date_assumed=false.",
+      "missing_information_value": "effective_date",
+      "customer_phrase": "your desired policy effective date",
+      "customer_requestable": true, "researchable": false, "writable_from_sms": true,
+      "side_effects": {"effective_date_assumed": "false"},
+      "validation": {"min_days_from_today": 0, "max_days_from_today": 400}
+    },
+    "flood_zone": {
+      "hubspot_property": "flood_zone", "type": "enumeration",
+      "also_write": ["femafloodzone"],
+      "missing_information_value": "flood_zone",
+      "customer_phrase": "your FEMA flood zone",
+      "customer_requestable": false, "researchable": true, "writable_from_sms": false,
+      "allowed_values": ["X", "A", "AE", "AO", "A99", "V", "VE", "C", "B", "D", "AH"]
+    }
+  },
+  "required_for_quote": ["street_address", "property_type", "year_built", "square_footage", "foundation_type", "number_of_floors", "effective_date"],
+  "_required_note": "The deal-sweep Quoting Agent treats only address/property type/effective date/contact as blocking. Building fields are listed here because of the 'Need Info: Missing Building Info' stage and your examples. Edit this list to change what triggers an SMS request."
+}

@@ -1,0 +1,106 @@
+
+==============================================================================
+MODE: dry_run  |  extractor: scripted
+==============================================================================
+
+==============================================================================
+STEP 1  Research sweep (AI research first, then release only if customer-only info remains)
+==============================================================================
+TEST-A: outcome=missing missing=['year_built', 'square_footage', 'foundation_type', 'number_of_floors'] released=True reason=
+   SMS the workflow would send:
+   "Hi, this is Flood Insurance Guru. After reviewing your quote request, we still need: the year your home was built, your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building. Please reply with these details or let us know if you need help. Reply STOP to opt out."
+TEST-B: outcome=missing missing=['square_footage', 'foundation_type', 'number_of_floors'] released=True reason=
+   SMS the workflow would send:
+   "Hi, this is Flood Insurance Guru. After reviewing your quote request, we still need: your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building. Please reply with these details or let us know if you need help. Reply STOP to opt out."
+TEST-C: outcome=missing missing=['year_built', 'square_footage', 'foundation_type', 'number_of_floors'] released=False reason=sms_receiving_allowed is not affirmatively true
+TEST-D: outcome=complete missing=[] released=None reason=
+
+==============================================================================
+STEP 2  Inbound SMS replies (synthetic)
+==============================================================================
+TEST-A full answer: {"outcome": "processed", "intent": "provide_information", "routed": "quoting_queue", "written": {"year_built": "1998", "building_square_footgae": 2400, "foundation_type": "Crawl space", "number_of_stories": 2}, "missing": []}
+TEST-A duplicate id: redelivery of demo-1 accepted=False -> duplicate dropped, not reprocessed
+TEST-B question + hedged: {"outcome": "processed", "intent": "question", "routed": "sales_review", "written": {}, "missing": ["square_footage", "foundation_type", "number_of_floors"]}
+TEST-B STOP: {"outcome": "suppressed"}
+Sent to the 205 number: {"outcome": "exception", "kind": "excluded_number"}
+Unknown sender: {"outcome": "exception", "kind": "unmatched_sender"}
+
+==============================================================================
+STEP 3  What dry-run WOULD have written to HubSpot (nothing was sent)
+==============================================================================
+update       deal     TEST-A   {"data_last_researched": "2026-12-12"}
+update       deal     TEST-A   {"missing_information": "year_built;square_footage;foundation_type;number_of_floors", "missing_information_summary": "the year your home was built, your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building", "missing_info_owner": "insured", "blocked_reason": "missing_insured_info"}
+update       deal     TEST-A   {"sms_info_request_id": "rr_9ffaf829c9134ccb88b9087edcf2c81b", "sms_info_request_status": "released"}
+update       deal     TEST-B   {"year_built": "2004", "data_last_researched": "2026-12-12"}
+create_note  deal     TEST-B   {"body": "QUOTE RECOVERY RESEARCH rr_157f618ea9454462babf8ad15dc38ec8\n- year_built: 2004 (source: SYNTHETIC county asses\u2026"}
+update       deal     TEST-B   {"missing_information": "square_footage;foundation_type;number_of_floors", "missing_information_summary": "your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building", "missing_info_owner": "insured", "blocked_reason": "missing_insured_info"}
+update       deal     TEST-B   {"sms_info_request_id": "rr_157f618ea9454462babf8ad15dc38ec8", "sms_info_request_status": "released"}
+update       deal     TEST-C   {"data_last_researched": "2026-12-12"}
+update       deal     TEST-C   {"missing_information": "year_built;square_footage;foundation_type;number_of_floors", "missing_information_summary": "the year your home was built, your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building", "missing_info_owner": "insured", "blocked_reason": "missing_insured_info"}
+update       deal     TEST-C   {"sms_info_request_status": "not_eligible_for_sms"}
+create_task  deal     TEST-C   {"subject": "Quote recovery: call customer for missing info", "body": "Automated SMS not allowed: sms_receiving_allowed is not affirmatively true.\nStill needed: the year your home w\u2026", "owner_id": "167185970"}
+update       deal     TEST-D   {"year_built": "1987", "building_square_footgae": 1720, "foundation_type": "Slab", "number_of_stories": 1, "data_last_researched": "2026-12-12"}
+create_note  deal     TEST-D   {"body": "QUOTE RECOVERY RESEARCH rr_10f2e6ff32574577b6561d654e77876d\n- year_built: 1987 (source: SYNTHETIC county asses\u2026"}
+create_note  deal     TEST-D   {"body": "QUOTE RECOVERY: all required quote information is now on the deal. Returned to Quote Requested for the Quoting\u2026"}
+update       deal     TEST-A   {"sms_info_request_status": "reply_received"}
+update       deal     TEST-A   {"year_built": "1998", "building_square_footgae": 2400, "foundation_type": "Crawl space", "number_of_stories": 2}
+update       deal     TEST-A   {"missing_information": "", "missing_information_summary": "", "blocked_reason": "", "missing_info_owner": "", "sms_info_request_status": "completed", "dealstage": "51423834"}
+create_note  deal     TEST-A   {"body": "QUOTE RECOVERY: all required quote information is now on the deal. Returned to Quote Requested for the Quoting\u2026"}
+update       deal     TEST-B   {"sms_info_request_status": "reply_received"}
+update       deal     TEST-B   {"sms_info_request_status": "human_review"}
+create_task  deal     TEST-B   {"subject": "Quote recovery: customer asked a question", "body": "Customer SMS reply (Aircall message demo-2). Automation has paused reminders.\nDo not promise coverage or eligi\u2026", "owner_id": "167185970"}
+update       contact  c-b      {"sms_receiving_allowed": "false"}
+update       deal     TEST-B   {"sms_info_request_status": "suppressed"}
+
+==============================================================================
+STEP 4  Audit trail (deal, message, property, old -> new, evidence, review status)
+==============================================================================
+TEST-A   rr_9ffaf829c9134ccb88b9087edcf2c81b  missing_information                  None -> year_built;square_footage;foundation_type;number_of_floors ev=None                   applied
+TEST-A   rr_9ffaf829c9134ccb88b9087edcf2c81b  missing_information_summary          None -> the year your home was built, your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building ev=None                   applied
+TEST-A   rr_9ffaf829c9134ccb88b9087edcf2c81b  missing_info_owner                   None -> insured                ev=None                   applied
+TEST-A   rr_9ffaf829c9134ccb88b9087edcf2c81b  blocked_reason                       None -> missing_insured_info   ev=None                   applied
+TEST-A   rr_9ffaf829c9134ccb88b9087edcf2c81b  sms_info_request_id                  None -> rr_9ffaf829c9134ccb88b9087edcf2c81b ev=None                   applied
+TEST-A   rr_9ffaf829c9134ccb88b9087edcf2c81b  sms_info_request_status              None -> released               ev=None                   applied
+TEST-B   rr_157f618ea9454462babf8ad15dc38ec8  year_built                           None -> 2004                   ev=https://assessor.example.test applied
+TEST-B   rr_157f618ea9454462babf8ad15dc38ec8  missing_information                  None -> square_footage;foundation_type;number_of_floors ev=None                   applied
+TEST-B   rr_157f618ea9454462babf8ad15dc38ec8  missing_information_summary          None -> your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building ev=None                   applied
+TEST-B   rr_157f618ea9454462babf8ad15dc38ec8  missing_info_owner                   None -> insured                ev=None                   applied
+TEST-B   rr_157f618ea9454462babf8ad15dc38ec8  blocked_reason                       None -> missing_insured_info   ev=None                   applied
+TEST-B   rr_157f618ea9454462babf8ad15dc38ec8  sms_info_request_id                  None -> rr_157f618ea9454462babf8ad15dc38ec8 ev=None                   applied
+TEST-B   rr_157f618ea9454462babf8ad15dc38ec8  sms_info_request_status              None -> released               ev=None                   applied
+TEST-C   rr_c912944732ee462e868960d5902f3e35  missing_information                  None -> year_built;square_footage;foundation_type;number_of_floors ev=None                   applied
+TEST-C   rr_c912944732ee462e868960d5902f3e35  missing_information_summary          None -> the year your home was built, your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building ev=None                   applied
+TEST-C   rr_c912944732ee462e868960d5902f3e35  missing_info_owner                   None -> insured                ev=None                   applied
+TEST-C   rr_c912944732ee462e868960d5902f3e35  blocked_reason                       None -> missing_insured_info   ev=None                   applied
+TEST-C   -                                    sms_info_request_status              None -> not_eligible_for_sms   ev=sms_receiving_allowed is not affirmatively true applied
+TEST-D   rr_10f2e6ff32574577b6561d654e77876d  year_built                           None -> 1987                   ev=https://assessor.example.test applied
+TEST-D   rr_10f2e6ff32574577b6561d654e77876d  building_square_footgae              None -> 1720                   ev=https://assessor.example.test applied
+TEST-D   rr_10f2e6ff32574577b6561d654e77876d  foundation_type                      None -> Slab                   ev=https://assessor.example.test applied
+TEST-D   rr_10f2e6ff32574577b6561d654e77876d  number_of_stories                    None -> 1                      ev=https://assessor.example.test applied
+TEST-A   demo-1                               sms_info_request_status          released -> reply_received         ev=None                   applied
+TEST-A   demo-1                               year_built                           None -> 1998                   ev=built in 1998          applied
+TEST-A   demo-1                               building_square_footgae              None -> 2400                   ev=2400 square feet       applied
+TEST-A   demo-1                               foundation_type                      None -> Crawl space            ev=has a crawl space      applied
+TEST-A   demo-1                               number_of_stories                    None -> 2                      ev=2 stories              applied
+TEST-A   demo-1                               missing_information              year_built;square_footage;foundation_type;number_of_floors ->                        ev=None                   applied
+TEST-A   demo-1                               missing_information_summary      the year your home was built, your building's square footage, your foundation type (slab, crawl space, basement or piers) and the number of floors in your building ->                        ev=None                   applied
+TEST-A   demo-1                               blocked_reason                   missing_insured_info ->                        ev=None                   applied
+TEST-A   demo-1                               missing_info_owner                insured ->                        ev=None                   applied
+TEST-A   demo-1                               sms_info_request_status          reply_received -> completed              ev=None                   applied
+TEST-A   demo-1                               dealstage                        1457083702 -> 51423834               ev=None                   applied
+TEST-B   demo-2                               sms_info_request_status          released -> reply_received         ev=None                   applied
+TEST-B   demo-2                               building_square_footgae              None -> None                   ev=around 1800 sq ft      needs_review:reject:uncertain or hedged answer
+TEST-B   demo-2                               sms_info_request_status          reply_received -> human_review           ev=None                   applied
+-        demo-3                               contact:c-b:sms_receiving_allowed     None -> false                  ev=None                   applied
+TEST-B   demo-3                               sms_info_request_status          human_review -> suppressed             ev=None                   applied
+
+==============================================================================
+STEP 5  Human-review exception queue
+==============================================================================
+excluded_number            deal=None message=demo-4 detail=received on excluded (205) number; not processed
+unmatched_sender           deal=None message=demo-5 detail=no open information request for this number
+
+==============================================================================
+CHECK  Real CRM untouched
+==============================================================================
+writes sent to (fake) HubSpot: 0; tasks: 0; notes: 0

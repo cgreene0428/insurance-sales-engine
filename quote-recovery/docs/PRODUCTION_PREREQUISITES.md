@@ -1,0 +1,73 @@
+# Production prerequisites and open items
+
+Status as of 2026-12-12. Nothing has been written to HubSpot, no workflow was changed, and no SMS was sent. Discovery used read-only HubSpot API calls only.
+
+## 1. HubSpot property mapping: verified
+
+These were checked against live property definitions in portal 4691183.
+
+| Logical field | Internal name | HubSpot type | Notes |
+|---|---|---|---|
+| address | `purchasing_address` | string | label "Flood Risk address" |
+| property type | `property_type` | enum: Residential / Commercial / Condo | |
+| occupancy | `property_type_primarysecondaryrental` | enum: Primary / Secondary / Rental | Also read from `occupancy` ("Residence Type"), whose values are mapped. **Two occupancy properties exist. Confirm which one is the source of truth.** |
+| year built | `year_built` | **string** | written as a 4-digit string |
+| square footage | `building_square_footgae` | number | The misspelled key is the live one. `square_footage` is labelled "(do not use)". |
+| foundation type | `foundation_type` | **free-text string** | Existing values are inconsistent ("Crawl space", "Crawlspace", "Footing (per … record)"). **Confirm the canonical values in the mapping.** |
+| construction type | `construction_type` | free-text string | not required by default |
+| floors | `number_of_stories` | number | See decision D2. |
+| effective date | `effective_date` | **string** | Existing values mix `2026-12-15` and `12/22/2026`. This service writes `YYYY-MM-DD` and sets `effective_date_assumed=false`. |
+| flood zone | `flood_zone` (enum) + `femafloodzone` | | research only, never requested by SMS |
+| `missing_information` | | multi-select | API values such as `square_footage` and `number_of_floors` are **not** the labels |
+| `missing_information_summary` | | string | |
+| `missing_info_owner` | | enum `insured` / `agency_research` / `carrier` / `lender` | |
+| `blocked_reason` | | enum, including `missing_insured_info` | |
+| `data_last_researched` | | date | |
+| contact consent | `sms_receiving_allowed` | enum "true" / "false" | |
+| opt-out signals | `sakari_opt_out`, `salesmsg_opt_out_date`, `salesmsg_opt_in_status=Unsubscribed` | | Any one of these blocks SMS |
+| Stage IDs | 51423834, 231993213, 1457083701, 1457083702 | | Excluded: 51428203 (New Risk Verification), 51428204/51428205 (closed). Renewals live in other pipelines and are also excluded by `dealtype=existingbusiness`. |
+
+## 2. New properties required (approval needed)
+
+| Property | Why |
+|---|---|
+| `sms_info_request_id` (string) | The unique research run id that releases one specific request. This is what blocks stale or duplicate sends. |
+| `sms_info_request_status` (enum) | The workflow enrollment and unenrollment gate, the reminder pause, and suppression. |
+
+No existing deal property fits. The only SMS fields belong to Salesmsg and Sakari. They are created by `scripts/create_proposed_properties.py --confirm`, which has **not** been run.
+
+## 3. Unverified or blocked: must be resolved before live
+
+1. **Aircall documentation and subscription.** The build environment could not reach `developer.aircall.io`, and a fetch through Firecrawl was refused by this session's permission settings. These are therefore **not verified**:
+   - the exact `message.received` payload paths, which are configurable in `aircall.py: PAYLOAD_PATHS`
+   - whether SMS webhooks are available on your plan for a number used by the HubSpot integration rather than the Aircall messaging API
+   - whether Aircall handles STOP on the 866 toll-free number itself
+
+   The connected Aircall MCP is read-only call intelligence and cannot answer these. Next step: read the two doc pages, then send one test SMS to the 866 number with a webhook pointed at a request bin, and confirm the payload shape. **No subscription change has been made.**
+2. **HubSpot-logged SMS fallback.** If direct webhooks are not available, the fallback is reading SMS communications that the Aircall integration logs in HubSpot. The connected HubSpot tool cannot query that object type, so it is unconfirmed whether inbound texts are logged, with which direction field, and associated to which deal. `HubSpotREST.search_sms_communications()` is included for that check and needs the `crm.objects.communications.read` scope.
+3. **Consent evidence.** Verification assumes HubSpot property history records the form submission as `sourceType=FORM` with `sourceId` set to the form GUID, for both `sms_receiving_allowed` and `phone`. Confirm this on one real test submission. Then set `QR_APPROVED_CONSENT_FORM_IDS` to the approved quote form GUID(s). **While this is empty, nothing is ever sent.**
+4. **Restricted / sold-book accounts.** No deal property identifies these. Supply the rule (a property, a deal owner, or a list) through `QR_EXCLUSION_PROPERTY_RULES` / `QR_EXCLUDED_OWNER_IDS`, then set `QR_RESTRICTED_ACCOUNT_RULES_CONFIRMED=true`.
+5. **Workflow 1949835438.** No connected tool can read workflow definitions, so its current enrollment trigger, reminder steps and personalization token were not inspected. Its configuration must be changed as described in README step 5. It stays **disabled**.
+6. **Insured association.** If a deal has more than one contact, the service needs an association label for "insured" (`QR_INSURED_ASSOCIATION_TYPE_IDS`). Otherwise it will not text. Contacts whose `are_you_a_` is Realtor, Lender or Insurance Agent are never texted.
+
+## 4. Permissions needed
+
+- HubSpot private-app token with the scopes listed in the README. This environment has no token, so `check-schema` has only been run through the MCP connector.
+- Aircall API id/token (read-only check) and a webhook token.
+- `ANTHROPIC_API_KEY` for production extraction. The demo and tests use a scripted extractor and make no API calls.
+- Your approval before enabling FEMA or research-agent providers, because they send the risk address to outside services.
+
+## 5. Decisions for you
+
+- **D1. Which fields are "required"?** The existing Quoting Agent (deal-sweep) treats only name/contact, address, property type and effective date as blocking. It quotes with portal defaults for building details. Your new "Need Info: Missing Building Info" stage and your examples suggest building details should now be requested. The default `required_for_quote` includes year built, square footage, foundation and floors. Construction type is excluded. Edit the list to change this.
+- **D2. Number of stories.** The Quoting Agent puts stories in its note and does not write `number_of_stories`. This service writes it when the customer states it, because otherwise the field could never be marked resolved. Set `writable_from_sms=false` and drop it from `required_for_quote` to keep the old behaviour.
+- **D3. `missing_information_summary`.** Its description says it is a producer-facing board-card line. Some current values contain internal notes, for example one listing a possible additional named insured. This service overwrites it with customer-safe text when it releases a request, and only text it wrote is ever sent. Confirm this change of purpose is acceptable.
+- **D4. Stage on release.** By default a deal keeps its stage when released. `QR_MOVE_TO_NEED_INFO_STAGE_ON_RELEASE=true` moves Quote Requested deals to "Need Additional Information" instead.
+- **D5. Quoting Agent trigger.** A completed deal is moved to Quote Requested, and the scheduled sweep picks it up. The sweep only looks at deals that entered that stage this calendar month, which re-entry satisfies. If you want an immediate run, set `QR_QUOTING_AGENT_TRIGGER_URL`.
+
+## 6. Known limitations
+
+- HubSpot has no conditional (ETag) writes. Edits made in the meantime are detected by re-reading just before writing, which leaves a window of milliseconds. Per-deal locks stop this service from racing itself, but they cannot stop a human editing at the same moment.
+- SQLite supports a single host. Use Postgres for more than one worker host.
+- The message template is 337 characters (3 SMS segments) when four fields are requested.
+- STOP is applied to the sender's number even when no request matches. The contact's `sms_receiving_allowed` is set to false for every contact found with that number.

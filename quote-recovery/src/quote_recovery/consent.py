@@ -1,0 +1,158 @@
+"""SMS consent verification, STOP / revocation detection and suppression.
+
+Unknown or missing consent always means NO SMS.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from .config import Mapping, Settings
+from .phone import normalize_phone
+
+STOP_KEYWORDS = {"stop", "stopall", "stop all", "unsubscribe", "cancel", "end", "quit", "revoke", "optout",
+                 "opt out", "opt-out", "remove me"}
+_REVOKE_PATTERNS = [
+    r"\bstop\b.*\b(text|txt|messag|contact)",
+    r"\b(don'?t|do not|never)\b.*\b(text|txt|message|contact)\b.*\bme\b",
+    r"\bremove me\b", r"\btake me off\b", r"\bunsubscribe\b", r"\bopt(\s|-)?out\b",
+    r"\bno more (texts|messages)\b", r"\bleave me alone\b",
+]
+
+
+def is_stop_keyword(body: str | None) -> bool:
+    """Exact carrier-style keyword (whole message)."""
+    if not body:
+        return False
+    t = re.sub(r"[^a-z\s-]", "", body.strip().lower()).strip()
+    return t in STOP_KEYWORDS
+
+
+def looks_like_revocation(body: str | None) -> bool:
+    """Conservative natural-language revocation check (any match => suppress)."""
+    if not body:
+        return False
+    if is_stop_keyword(body):
+        return True
+    t = body.lower()
+    return any(re.search(p, t) for p in _REVOKE_PATTERNS)
+
+
+@dataclass
+class ConsentResult:
+    ok: bool
+    reason: str
+    phone: str | None = None
+    contact_id: str | None = None
+
+
+def _ts(v: str | None) -> float | None:
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def select_insured_contact(settings: Settings, deal_contacts: list[dict[str, Any]]) -> tuple[str | None, str]:
+    if not deal_contacts:
+        return None, "deal has no associated contact"
+    if len(deal_contacts) == 1:
+        return deal_contacts[0]["id"], ""
+    if settings.insured_association_type_ids:
+        hits = [c for c in deal_contacts if set(c["type_ids"]) & set(settings.insured_association_type_ids)]
+        if len(hits) == 1:
+            return hits[0]["id"], ""
+    return None, "multiple contacts on deal and no single insured association label"
+
+
+def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping, contact_id: str) -> ConsentResult:
+    cp = mapping.contact
+    consent_prop, phone_prop = cp["consent"], cp["recipient_phone"]
+    opt_props = [s["property"] for s in cp["opt_out_signals"]]
+    props = [consent_prop, phone_prop, cp["role"], *cp.get("alternate_phones", []), *opt_props]
+    c = hs.get_contact(contact_id, props, history=[consent_prop, phone_prop])
+    p = c.get("properties", {})
+    hist = c.get("propertiesWithHistory", {}) or {}
+
+    def no(reason: str, phone: str | None = None) -> ConsentResult:
+        return ConsentResult(False, reason, phone, contact_id)
+
+    phone = normalize_phone(p.get(phone_prop))
+    if p.get(consent_prop) != cp["consent_true_value"]:
+        return no("sms_receiving_allowed is not affirmatively true", phone)
+    if not phone:
+        return no("no valid recipient phone")
+    if p.get(cp["role"]) in mapping.non_insured_roles:
+        return no(f"contact role '{p.get(cp['role'])}' is not the insured", phone)
+    if store.is_suppressed(phone):
+        return no("phone is on the suppression list", phone)
+    for sig in cp["opt_out_signals"]:
+        v = p.get(sig["property"])
+        if sig["rule"] == "has_value" and v not in (None, ""):
+            return no(f"opt-out recorded in {sig['property']}", phone)
+        if sig["rule"] == "equals" and v == sig["value"]:
+            return no(f"opt-out recorded in {sig['property']}", phone)
+
+    # Evidence: the latest consent value must come from an approved form submission...
+    consent_hist = hist.get(consent_prop) or []
+    if not consent_hist:
+        return no("no consent history available", phone)
+    latest = max(consent_hist, key=lambda h: _ts(h.get("timestamp")) or 0)
+    if latest.get("value") != cp["consent_true_value"]:
+        return no("latest consent history entry is not affirmative", phone)
+    if latest.get("sourceType") != "FORM":
+        return no("consent not captured by a form submission", phone)
+    if not settings.approved_consent_form_ids:
+        return no("no approved consent form configured", phone)
+    if str(latest.get("sourceId")) not in settings.approved_consent_form_ids:
+        return no("consent captured by a form that is not approved", phone)
+    consent_ts = _ts(latest.get("timestamp"))
+
+    # ...and the phone submitted on that same form must be the recipient phone,
+    # and must still be the current value.
+    phone_hist = hist.get(phone_prop) or []
+    same_submission = [h for h in phone_hist if h.get("sourceType") == "FORM"
+                       and str(h.get("sourceId")) == str(latest.get("sourceId"))
+                       and consent_ts is not None and _ts(h.get("timestamp")) is not None
+                       and abs(_ts(h["timestamp"]) - consent_ts) <= settings.consent_phone_match_window_seconds]
+    if not same_submission:
+        return no("no phone captured on the consent form submission", phone)
+    if not any(normalize_phone(h.get("value")) == phone for h in same_submission):
+        return no("consented phone does not match the recipient phone", phone)
+    if phone_hist:
+        newest_phone = max(phone_hist, key=lambda h: _ts(h.get("timestamp")) or 0)
+        if normalize_phone(newest_phone.get("value")) != phone:
+            return no("recipient phone changed after consent", phone)
+    return ConsentResult(True, "verified form consent", phone, contact_id)
+
+
+def apply_revocation(hs: Any, store: Any, mapping: Mapping, phone: str, message_id: str | None,
+                     reason: str) -> list[dict[str, Any]]:
+    """Suppress the number everywhere we control, regardless of earlier consent.
+    Returns the correlations that were closed so callers can update their deals."""
+    store.suppress(phone, reason, message_id)
+    closed = store.close_correlations_for_phone(phone, "suppressed")
+    consent_prop = mapping.contact["consent"]
+    contact_ids = set(hs.find_contacts_by_phone(phone)) | {c["contact_id"] for c in closed}
+    for cid in sorted(contact_ids):
+        hs.update_contact(cid, {consent_prop: "false"})
+        store.audit(deal_id=None, prop=f"contact:{cid}:{consent_prop}", new="false", source="sms_revocation",
+                    review_status="applied", message_id=message_id)
+    status_prop = mapping.ctl("sms_info_request_status")
+    deals = {c["deal_id"] for c in closed}
+    for cid in contact_ids:
+        for did in hs.get_contact_deals(cid):
+            # Only deals this automation has touched; never re-stamp unrelated history.
+            st = hs.get_deal(did, [status_prop])["properties"].get(status_prop)
+            if st and st != "suppressed":
+                deals.add(did)
+    for did in sorted(deals):
+        before = hs.get_deal(did, [status_prop])["properties"].get(status_prop)
+        hs.update_deal(did, {status_prop: "suppressed"})
+        store.audit(deal_id=did, prop=status_prop, original=before, new="suppressed", source="sms_revocation",
+                    review_status="applied", message_id=message_id)
+    return closed
