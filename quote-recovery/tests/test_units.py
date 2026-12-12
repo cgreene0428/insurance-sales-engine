@@ -190,3 +190,18 @@ def test_live_mode_refuses_without_approvals():
     s = Settings(mode="live")
     blockers = s.production_blockers()
     assert any("APPROVED" in b for b in blockers) and any("CONSENT_FORM_IDS" in b for b in blockers)
+
+
+def test_aircall_payload_variants_from_docs():
+    from quote_recovery.aircall import parse_message
+    webhook = {"event": "message.received", "resource": "message", "token": "t",
+               "data": {"id": "m1", "direction": "inbound", "external_number": "+13005550123",
+                        "body": "hi", "number": {"digits": "+1 866-694-1514"}}}
+    callback = {"event_name": "message.received", "resource": "message", "token": "t",
+                "data": {"id": "m2", "direction": "inbound", "raw_digits": "+13005550123",
+                         "body": "hi", "number": {"digits": "+18666941514"}}}
+    for p in (webhook, callback):
+        m = parse_message(p)
+        assert m.event == "message.received"
+        assert m.external_number == "+13005550123"
+        assert m.our_number == "+18666941514"

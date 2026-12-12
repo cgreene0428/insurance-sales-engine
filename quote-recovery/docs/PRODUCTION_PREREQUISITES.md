@@ -38,12 +38,15 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 
 ## 3. Unverified or blocked: must be resolved before live
 
-1. **Aircall documentation and subscription.** The build environment could not reach `developer.aircall.io`, and a fetch through Firecrawl was refused by this session's permission settings. These are therefore **not verified**:
-   - the exact `message.received` payload paths, which are configurable in `aircall.py: PAYLOAD_PATHS`
-   - whether SMS webhooks are available on your plan for a number used by the HubSpot integration rather than the Aircall messaging API
-   - whether Aircall handles STOP on the 866 toll-free number itself
-
-   The connected Aircall MCP is read-only call intelligence and cannot answer these. Next step: read the two doc pages, then send one test SMS to the 866 number with a webhook pointed at a request bin, and confirm the payload shape. **No subscription change has been made.**
+1. **Aircall documentation and subscription.** The docs were read on 2026-12-12: the SMS overview, the webhook setup guide, and the Message events and Message overview sections of the API reference. Results:
+   - **Verified:** the payload shape is `{event, resource, timestamp, token, data}`, and `data` is the Message object (`id`, `direction`, `external_number`, `raw_digits`, `body`, `number.digits`, `contact`). The parser matches this. It also accepts the proxy-mode callback form (`event_name`, `raw_digits`).
+   - **Verified:** authentication is the per-webhook `token` in the body. Aircall documents no HMAC signature. The handler checks the token and also requires a secret path segment.
+   - **Verified:** webhooks are registered with `POST /v1/webhooks` and an `events` list (`message.received`, `message.sent`). The response returns the token to store as `AIRCALL_WEBHOOK_TOKEN`.
+   - **Plan question (open):** direct Messaging API access needs the Aircall **Professional** plan. Access through an integration works on any plan. This service only *receives* webhooks, and the HubSpot workflow does the sending, so check with Aircall whether `message.*` webhook events are available on your current plan. **No subscription change has been made.**
+   - **Mode warning:** do **not** put the 866 number into "full control / proxy" mode. That mode removes the number from the Aircall app and the HubSpot integration. Use the standard webhook (native mode).
+   - **Compliance:** US toll-free numbers must complete toll-free verification before automated SMS, or carriers block the messages. Confirm the 866 number is verified.
+   - **Still open:** whether Aircall handles STOP on the 866 number itself. The service suppresses on STOP either way.
+   - **Next step:** send one test SMS to the 866 number with the webhook pointed at the dry-run service, and confirm a real payload matches.
 2. **HubSpot-logged SMS fallback.** If direct webhooks are not available, the fallback is reading SMS communications that the Aircall integration logs in HubSpot. The connected HubSpot tool cannot query that object type, so it is unconfirmed whether inbound texts are logged, with which direction field, and associated to which deal. `HubSpotREST.search_sms_communications()` is included for that check and needs the `crm.objects.communications.read` scope.
 3. **Consent evidence.** Verification assumes HubSpot property history records the form submission as `sourceType=FORM` with `sourceId` set to the form GUID, for both `sms_receiving_allowed` and `phone`. Confirm this on one real test submission. Then set `QR_APPROVED_CONSENT_FORM_IDS` to the approved quote form GUID(s). **While this is empty, nothing is ever sent.**
 4. **Restricted / sold-book accounts.** No deal property identifies these. Supply the rule (a property, a deal owner, or a list) through `QR_EXCLUSION_PROPERTY_RULES` / `QR_EXCLUDED_OWNER_IDS`, then set `QR_RESTRICTED_ACCOUNT_RULES_CONFIRMED=true`.

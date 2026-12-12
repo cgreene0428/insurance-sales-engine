@@ -1,11 +1,12 @@
 """Aircall webhook parsing and source verification.
 
-UNVERIFIED AGAINST CURRENT DOCS: developer.aircall.io could not be fetched
-from the build environment. The payload shape below follows Aircall's
-published webhook envelope ({resource, event, timestamp, token, data}) and
-message object (id, direction, external_number, body, number{digits}).
-Every path is configurable via PAYLOAD_PATHS so it can be corrected without
-code changes once the docs / a real test event are checked.
+Checked against Aircall's API reference (Message events and Message
+overview, read 2026-12-12). Webhook envelope: {event, resource, timestamp,
+token, data}; data is the Message object (id, direction, external_number,
+raw_digits, body, created_at, number{digits}, contact). The proxy-mode
+"message callback" uses event_name instead of event; both are accepted.
+Paths stay configurable in PAYLOAD_PATHS. Confirm with one real test event
+before going live.
 
 Authentication: Aircall webhooks carry a per-webhook ``token`` in the body.
 We compare it in constant time with AIRCALL_WEBHOOK_TOKEN, and additionally
@@ -24,11 +25,13 @@ from .phone import normalize_phone
 
 PAYLOAD_PATHS = {
     "event": ["event"],
+    "event_alt": ["event_name"],
     "resource": ["resource"],
     "token": ["token"],
     "message_id": ["data", "id"],
     "direction": ["data", "direction"],
     "external_number": ["data", "external_number"],
+    "external_number_alt": ["data", "raw_digits"],
     "body": ["data", "body"],
     "our_number": ["data", "number", "digits"],
     "our_number_alt": ["data", "number", "e164_digits"],
@@ -75,7 +78,7 @@ def verify_token(payload: dict[str, Any], expected: str | None) -> None:
 
 
 def parse_message(payload: dict[str, Any]) -> AircallMessage:
-    event = _get(payload, PAYLOAD_PATHS["event"])
+    event = _get(payload, PAYLOAD_PATHS["event"]) or _get(payload, PAYLOAD_PATHS["event_alt"])
     mid = _get(payload, PAYLOAD_PATHS["message_id"])
     if not isinstance(event, str) or mid in (None, ""):
         raise WebhookPayloadError("missing event or message id")
@@ -84,7 +87,8 @@ def parse_message(payload: dict[str, Any]) -> AircallMessage:
         event=event,
         message_id=str(mid),
         direction=str(_get(payload, PAYLOAD_PATHS["direction"]) or "").lower(),
-        external_number=normalize_phone(_get(payload, PAYLOAD_PATHS["external_number"])),
+        external_number=normalize_phone(_get(payload, PAYLOAD_PATHS["external_number"])
+                                        or _get(payload, PAYLOAD_PATHS["external_number_alt"])),
         our_number=normalize_phone(our),
         body=str(_get(payload, PAYLOAD_PATHS["body"]) or ""),
         created_at=_get(payload, PAYLOAD_PATHS["created_at"]),
