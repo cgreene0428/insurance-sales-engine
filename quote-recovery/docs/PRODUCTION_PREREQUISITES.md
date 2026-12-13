@@ -111,14 +111,40 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 - **Compliance:** spoken consent is weaker evidence than the signed web form, and toll-free verification expects a documented opt-in method. A short script for agents ("Is it OK if we text you about your quote at this number?") makes the record consistent. Worth confirming with a compliance advisor.
 - Turn it off with `QR_CALL_IN_CONSENT_ENABLED=false`.
 
-## AI consent review of call transcripts (added 2026-12-13)
+## AI consent review of call recordings (added 2026-12-13, self-transcribed)
 
-- **Needs:** Aircall transcripts (the AI Assist add-on, with transcription turned on for 205-451-4294 and any other line agents call from), `AIRCALL_API_ID` / `AIRCALL_API_TOKEN`, and `transcription.created` on the Aircall webhook. Until transcripts are on, nothing runs and agents tag calls by hand.
-- **Flow:** Aircall sends `transcription.created` -> the service reads the call and its speaker-separated transcript -> Claude reports whether the agent asked about texting and what the customer answered, quoting the customer word for word -> the code checks the quote is in a customer line, after the agent's question -> the call is tagged **Texts OK** or **No texts** and the contact is updated exactly as for an agent's tag. The contact note includes the customer's words and the time in the recording (for example "at 1:38"), so anyone can listen and confirm.
-- **What is not consent:** the agent's own "yes", a yes to another question, a yes before the question, an uncertain answer, or a quote that cannot be found in the transcript. Unclear calls go to the exception queue ("consent_unclear") for a person to listen to and tag. Calls where nobody asked get nothing.
+Aircall only gives transcripts to the API with its AI Assist add-on, so the service transcribes the recordings itself.
+
+- **Needs:**
+  - `AIRCALL_API_ID` / `AIRCALL_API_TOKEN` (to read the call and its recording link, and to tag the call).
+  - `call.ended` on the Aircall webhook.
+  - A speech-to-text account. Built for **Deepgram** (`DEEPGRAM_API_KEY`). No key, no transcription: agents tag calls by hand as before.
+  - Call recording on the lines agents use. 205-451-4294 already records.
+- **Flow:**
+  1. A call ends. If it was answered and the agent did not tag it, the review is scheduled 3 minutes later (`QR_CONSENT_REVIEW_DELAY_SECONDS`), so the recording is ready.
+  2. The service reads the call from Aircall and checks it is worth transcribing (see below).
+  3. Deepgram fetches the recording from Aircall's short-lived link and returns the words by speaker, with timestamps. The request carries `mip_opt_out=true`, so Deepgram does not keep the audio for model training. Deepgram says opted-out data is kept only as long as needed to process the request.
+  4. Claude reads the transcript and works out which speaker is the agent. It reports whether the agent asked about texting and what the customer answered, quoting the customer word for word.
+  5. The code checks the quote is in the customer's lines, after the agent's question.
+  6. The call is tagged **Texts OK** or **No texts**, and the contact is updated exactly as for an agent's tag. The contact note includes the customer's words and the time in the recording (for example "at 1:38"), so anyone can listen and confirm.
+- **Which calls are transcribed:** answered, 20 seconds or longer (`QR_CONSENT_REVIEW_MIN_SECONDS`), at or after the go-live cutoff, and not already tagged. The number must also have no consent answer on file and no opt-out. Each call is transcribed at most once.
+- **What is not consent:**
+  - the agent's own "yes"
+  - a yes to another question, or a yes before the question
+  - an uncertain answer, or a quote that cannot be found in the transcript
+  - any call where it cannot tell which speaker is the agent
+
+  These go to the exception queue ("consent_unclear") for a person to listen to and tag. Calls where nobody asked get nothing.
 - **A clear "no" anywhere in the call** is tagged No texts (same as STOP).
-- **An agent's tag always wins**: if the call already has Texts OK or No texts, the AI does not run.
-- **Data:** only the transcript text goes to Claude (the same Anthropic account as the SMS extraction), with runs of 7+ digits masked. No names, deal data or phone numbers are added. Transcripts are not stored or logged; only the short customer quote goes into the contact note.
-- **Modes:** outside live mode no Aircall call is tagged (recorded as a dry run); sandbox tags only calls from allowlisted test contacts.
-- **Transcript format:** parsed from utterances with `participant_type` (internal = agent, external = customer), `text` and `start_time`. Confirm against the first real transcript.
+- **An agent's tag always wins**: if the call already has Texts OK or No texts, nothing is transcribed.
+- **Data:**
+  - The recording goes to Deepgram (a new outside service: needs your approval and account).
+  - Only the transcript text goes to Claude, with runs of 7+ digits masked. No names, deal data or phone numbers are added.
+  - Transcripts and audio are not stored or logged. Only the short customer quote goes into the contact note.
+- **Modes:**
+  - dry_run: no audio is sent anywhere and no call is tagged (recorded as a dry run).
+  - sandbox: only calls with allowlisted test contacts.
+  - live: all eligible calls.
+- **Cost:** Deepgram bills per audio minute. At roughly 200 leads a month, the call volume is small; check current pricing on their site.
+- **Aircall transcripts instead:** if AI Assist is ever added, set `QR_TRANSCRIPTION_SOURCE=aircall`, add `transcription.created` to the webhook, and the same review runs on Aircall's transcripts, with no audio sent to Deepgram.
 - Turn it off with `QR_CONSENT_REVIEW_ENABLED=false`.

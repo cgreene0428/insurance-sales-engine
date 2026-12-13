@@ -94,6 +94,11 @@ class Settings:
     no_text_tag: str = "No texts"
     yes_text_tag: str = "Texts OK"
     consent_review_enabled: bool = True
+    transcription_source: str = "deepgram"
+    deepgram_api_key: str | None = None
+    deepgram_model: str = "nova-3"
+    consent_review_min_seconds: int = 20
+    consent_review_delay_seconds: int = 180
     quote_notice_max_age_hours: float = 24
     notice_reply_window_days: int = 14
     quoting_agent_trigger_url: str | None = None
@@ -146,6 +151,11 @@ class Settings:
             no_text_tag=os.environ.get("QR_NO_TEXT_TAG", "No texts"),
             yes_text_tag=os.environ.get("QR_YES_TEXT_TAG", "Texts OK"),
             consent_review_enabled=os.environ.get("QR_CONSENT_REVIEW_ENABLED", "true").lower() == "true",
+            transcription_source=os.environ.get("QR_TRANSCRIPTION_SOURCE", "deepgram"),
+            deepgram_api_key=os.environ.get("DEEPGRAM_API_KEY") or None,
+            deepgram_model=os.environ.get("QR_DEEPGRAM_MODEL", "nova-3"),
+            consent_review_min_seconds=int(os.environ.get("QR_CONSENT_REVIEW_MIN_SECONDS", "20")),
+            consent_review_delay_seconds=int(os.environ.get("QR_CONSENT_REVIEW_DELAY_SECONDS", "180")),
             quote_notice_max_age_hours=float(os.environ.get("QR_QUOTE_NOTICE_MAX_AGE_HOURS", "24")),
             notice_reply_window_days=int(os.environ.get("QR_NOTICE_REPLY_WINDOW_DAYS", "14")),
             quoting_agent_trigger_url=os.environ.get("QR_QUOTING_AGENT_TRIGGER_URL") or None,

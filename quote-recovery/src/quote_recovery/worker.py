@@ -24,7 +24,16 @@ def run_job(app: App, job: dict[str, Any]) -> Any:
         return app.outbound.release_deferred(str(payload["deal_id"]), payload["run_id"], payload["fields"])
     if kind == "aircall_call":  # call-in consent / "No texts" tag
         from .call_in import handle_call
-        return handle_call(app.hs, app.store, app.settings, app.mapping, AircallCall(**payload["call"]))
+        call = AircallCall(**payload["call"])
+        out = handle_call(app.hs, app.store, app.settings, app.mapping, call)
+        # No agent tag on an answered call: transcribe it a few minutes later, once the recording is ready.
+        if (call.event == "call.ended" and call.answered and out.get("outcome") == "ignored"
+                and app.settings.consent_review_enabled and app.settings.transcription_source != "aircall"
+                and app.store.once(f"consent-review-queued:{call.call_id}")):
+            app.store.enqueue("consent_review", {"call_id": call.call_id},
+                              delay=app.settings.consent_review_delay_seconds)
+            out = {**out, "consent_review": "scheduled"}
+        return out
     if kind == "consent_review":  # transcript ready: AI checks for verbal consent
         return app.consent_review.run(str(payload["call_id"]))
     if kind == "quote_notice":  # quote-sent heads-up text

@@ -4,7 +4,8 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from quote_recovery.app import create_app
-from quote_recovery.consent_review import ConsentReview, ScriptedConsentClassifier, decide, parse_transcript
+from quote_recovery.consent_review import (AircallTranscriber, ConsentReview, ScriptedConsentClassifier, decide,
+                                           parse_transcript)
 from quote_recovery.worker import work_once
 
 STARTED = 1796990000
@@ -50,7 +51,8 @@ def setup(make_env, result, lines=YES_CALL, tags=(), mode="sandbox"):
     ac.add("500", lines, tags=tags)
     key = " | ".join(t for (who, t, _) in lines if who == "external")
     clf = ScriptedConsentClassifier({key: result})
-    env.app.consent_review = ConsentReview(env.app.hs, env.store, env.settings, env.mapping, ac, clf)
+    env.app.consent_review = ConsentReview(env.app.hs, env.store, env.settings, env.mapping, ac, clf,
+                                           AircallTranscriber(ac))
     return env, ac, clf
 
 
@@ -121,11 +123,12 @@ def test_agent_tag_wins(make_env):
     assert clf.calls == [] and ac.tagged == []
 
 
-def test_no_aircall_tag_outside_live(make_env):
-    env, ac, _ = setup(make_env, YES_RESULT, mode="dry_run")
-    env.app.consent_review.run("500")
-    assert ac.tagged == []
-    assert any(w["operation"] == "tag_call" for w in env.store.dry_run_writes())
+def test_dry_run_sends_no_audio_and_tags_nothing(make_env):
+    env, ac, clf = setup(make_env, YES_RESULT, mode="dry_run")
+    out = env.app.consent_review.run("500")
+    assert "audio not sent" in out["reason"]
+    assert ac.tagged == [] and clf.calls == []
+    assert any(w["operation"] == "transcribe" for w in env.store.dry_run_writes())
 
 
 def test_reviewed_once(make_env):
@@ -145,3 +148,137 @@ def test_transcription_webhook_queues_review(make_env):
     assert client.post("/webhooks/aircall/path-secret", json=payload).json()["queued"]
     assert client.post("/webhooks/aircall/path-secret", json=payload).json()["duplicate"]
     assert work_once(env.app)["result"]["outcome"] == "tagged_yes"
+
+
+# ------------------------------------------------------------------ self-transcription (Deepgram)
+import httpx  # noqa: E402
+
+from quote_recovery.aircall import AircallCall  # noqa: E402
+from quote_recovery.consent_review import DeepgramTranscriber, assign_roles, parse_deepgram  # noqa: E402
+from quote_recovery.hubspot import RetryableError  # noqa: E402
+
+DG = {"results": {"utterances": [
+    {"speaker": 0, "start": 0.4, "transcript": "Thanks for calling The Flood Insurance Guru."},
+    {"speaker": 0, "start": 95.0, "transcript": Q},
+    {"speaker": 1, "start": 98.5, "transcript": "Yeah, that's fine, text me."}]}}
+
+
+class FakeTranscriber:
+    def __init__(self, utts=None, error=None):
+        self.utts, self.error, self.seen = utts, error, []
+
+    def transcribe(self, call):
+        self.seen.append(call["id"])
+        if self.error:
+            raise self.error
+        return self.utts
+
+
+def setup_dg(make_env, result, utts=None, mode="sandbox", **call_kw):
+    env = make_env(mode=mode)
+    env.add_deal(consent=False)
+    ac = FakeAircall()
+    ac.add("500", YES_CALL)
+    ac.calls["500"].update({"recording": "https://example.invalid/rec.mp3", "duration": 120, **call_kw})
+    utts = parse_deepgram(DG) if utts is None else utts
+    key = " | ".join(u.text for u in utts if u.speaker != "agent")
+    clf = ScriptedConsentClassifier({key: result})
+    tr = FakeTranscriber(utts)
+    env.app.consent_review = ConsentReview(env.app.hs, env.store, env.settings, env.mapping, ac, clf, tr)
+    return env, ac, clf, tr
+
+
+def test_parse_deepgram_and_assign_roles():
+    utts = parse_deepgram(DG)
+    assert [u.speaker for u in utts] == ["speaker_0", "speaker_0", "speaker_1"]
+    roles = assign_roles(utts, "0")
+    assert [u.speaker for u in roles] == ["agent", "agent", "customer"]
+    assert assign_roles(utts, "") is None and assign_roles(utts, "7") is None
+
+
+def test_speaker_labels_sent_to_claude_not_roles():
+    from quote_recovery.consent_review import build_user_content
+    text = build_user_content(parse_deepgram(DG))
+    assert '<line speaker="0">' in text and '<line speaker="1">' in text and "<agent>" not in text
+
+
+def test_deepgram_transcript_clear_yes(make_env):
+    env, ac, clf, tr = setup_dg(make_env, {**YES_RESULT, "agent_speaker": "0"})
+    out = env.app.consent_review.run("500")
+    assert out["outcome"] == "tagged_yes" and tr.seen == [500]
+    assert env.fake.contacts["c1"]["properties"]["call_in_sms_consent"] == "yes"
+    note = [n["body"] for n in env.fake.notes if n.get("contact_id") == "c1"][0]
+    assert "1:38" in note and "text me" in note
+
+
+def test_unknown_agent_speaker_goes_to_review(make_env):
+    env, ac, clf, tr = setup_dg(make_env, {**YES_RESULT, "agent_speaker": ""})
+    out = env.app.consent_review.run("500")
+    assert out == {"outcome": "review", "reason": "could not tell which speaker is the agent"}
+    assert ac.tagged == [] and "call_in_sms_consent" not in env.fake.contacts["c1"]["properties"]
+
+
+def test_wrong_agent_speaker_cannot_turn_agent_words_into_consent(make_env):
+    # If the model names the customer as the agent, the "customer" quote is not in a customer line -> review.
+    env, ac, clf, tr = setup_dg(make_env, {**YES_RESULT, "agent_speaker": "1"})
+    assert env.app.consent_review.run("500")["outcome"] == "review"
+
+
+def test_recording_not_ready_retries_without_burning_the_review(make_env):
+    env, ac, clf, tr = setup_dg(make_env, {**YES_RESULT, "agent_speaker": "0"})
+    tr.error = RetryableError("recording not ready yet")
+    try:
+        env.app.consent_review.run("500")
+        raise AssertionError("expected retry")
+    except RetryableError:
+        pass
+    tr.error = None
+    assert env.app.consent_review.run("500")["outcome"] == "tagged_yes"
+
+
+def test_calls_not_worth_transcribing(make_env):
+    env, ac, clf, tr = setup_dg(make_env, YES_RESULT, duration=8)
+    assert "too short" in env.app.consent_review.run("500")["reason"]
+    ac.calls["500"].update({"duration": 120, "answered_at": None})
+    assert env.app.consent_review.run("500")["reason"] == "call was not answered"
+    ac.calls["500"]["answered_at"] = STARTED + 5
+    env.fake.contacts["c1"]["properties"]["call_in_sms_consent"] = "no"
+    assert env.app.consent_review.run("500")["reason"] == "consent answer already on file"
+    assert tr.seen == []
+
+
+def test_sandbox_only_allowlisted_contacts(make_env):
+    env, ac, clf, tr = setup_dg(make_env, YES_RESULT, raw_digits="+1 504-555-0199")
+    out = env.app.consent_review.run("500")
+    assert "audio not sent" in out["reason"] and tr.seen == []
+
+
+def test_call_ended_schedules_a_delayed_review(make_env):
+    env = make_env()
+    env.add_deal(consent=False)
+    c = AircallCall(event="call.ended", call_id="500", direction="inbound", external_number="+15045550101",
+                    our_number="+12054514294", answered=True, started_at=STARTED, tags=[])
+    env.store.enqueue("aircall_call", {"call": c.__dict__})
+    assert work_once(env.app)["result"]["consent_review"] == "scheduled"
+    assert work_once(env.app) is None  # waits for the recording
+    env.store.enqueue("aircall_call", {"call": c.__dict__})
+    assert "consent_review" not in work_once(env.app)["result"]  # scheduled once per call
+
+
+def test_deepgram_request_opts_out_of_training():
+    seen = {}
+
+    def handler(req):
+        seen["url"], seen["body"] = str(req.url), req.content
+        return httpx.Response(200, json=DG)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), headers={"Authorization": "Token x"})
+    utts = DeepgramTranscriber("x", client=client).transcribe({"id": 1, "recording": "https://example.invalid/r.mp3"})
+    assert len(utts) == 3
+    assert "mip_opt_out=true" in seen["url"] and "diarize=true" in seen["url"]
+    assert b"example.invalid/r.mp3" in seen["body"]
+    try:
+        DeepgramTranscriber("x", client=client).transcribe({"id": 1, "recording": None})
+        raise AssertionError("expected retry")
+    except RetryableError:
+        pass

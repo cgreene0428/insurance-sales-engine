@@ -437,6 +437,10 @@ class Store:
         return {r["field"] for r in self._q("SELECT field FROM customer_unknown_fields WHERE deal_id=?", (deal_id,))}
 
     # ------------------------------------------------------------------ idempotency keys
+    def once_seen(self, key: str) -> bool:
+        """True if once(key) was already called (does not record anything)."""
+        return bool(self._q("SELECT 1 FROM once_keys WHERE key=?", (key,)))
+
     def once(self, key: str) -> bool:
         """True the first time a key is seen (prevents duplicate tasks / notes)."""
         with self._tx() as c:

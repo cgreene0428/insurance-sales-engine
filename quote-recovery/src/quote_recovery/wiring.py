@@ -7,13 +7,23 @@ from typing import Any
 
 from .aircall import AircallAPI
 from .config import Mapping, Settings
-from .consent_review import ClaudeConsentClassifier, ConsentReview, ScriptedConsentClassifier
+from .consent_review import (
+    ClaudeConsentClassifier,
+    ConsentReview,
+    DeepgramTranscriber,
+    ScriptedConsentClassifier,
+)
 from .extraction import ClaudeExtractor, Extractor, ScriptedExtractor
 from .hubspot import FakeHubSpot, GuardedHubSpot, HubSpotREST
 from .outbound import Outbound
 from .processor import InboundProcessor
 from .quote_notice import QuoteSentNotice
-from .research import FemaNfhlProvider, HTTPAgentProvider, ResearchProvider, ResearchService
+from .research import (
+    FemaNfhlProvider,
+    HTTPAgentProvider,
+    ResearchProvider,
+    ResearchService,
+)
 from .store import Store
 
 
@@ -33,7 +43,7 @@ class App:
 def build(settings: Settings | None = None, mapping: Mapping | None = None, store: Store | None = None,
           hubspot: Any = None, extractor: Extractor | None = None,
           providers: list[ResearchProvider] | None = None, aircall: Any = None,
-          consent_classifier: Any = None) -> App:
+          consent_classifier: Any = None, transcriber: Any = None) -> App:
     settings = settings or Settings.from_env()
     blockers = settings.production_blockers()
     if blockers:
@@ -66,5 +76,7 @@ def build(settings: Settings | None = None, mapping: Mapping | None = None, stor
     if consent_classifier is None:
         consent_classifier = ClaudeConsentClassifier(settings) if settings.extraction_enabled \
             else ScriptedConsentClassifier()
-    review = ConsentReview(hs, store, settings, mapping, aircall, consent_classifier)
+    if transcriber is None and settings.transcription_source == "deepgram" and settings.deepgram_api_key:
+        transcriber = DeepgramTranscriber(settings.deepgram_api_key, settings.deepgram_model)
+    review = ConsentReview(hs, store, settings, mapping, aircall, consent_classifier, transcriber)
     return App(settings, mapping, store, hs, processor, research, outbound, notice, review)
