@@ -205,9 +205,10 @@ class InboundProcessor:
         if not missing and not conflicts:
             route_complete(self.hs, self.store, s, m, deal_id, after, source="sms_reply", message_id=msg.message_id)
             result["routed"] = "quoting_queue"
-            if questions:
-                review_task(self.hs, s, deal_id, after, "Quote recovery: customer asked a question",
-                            _task_body(msg, questions, conflicts, rejects, unknown))
+            # No automated replies (owner, 2026-12-13): an agent answers every reply in Aircall.
+            subject = ("Quote recovery: customer asked a question" if questions else
+                       "Quote recovery: customer sent everything - reply to thank them")
+            review_task(self.hs, s, deal_id, after, subject, _task_body(msg, questions, conflicts, rejects, unknown))
             return result
 
         all_unknown = set(self.store.customer_unknown(deal_id))

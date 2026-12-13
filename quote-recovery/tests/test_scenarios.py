@@ -34,6 +34,7 @@ def test_01_customer_provides_every_field(make_env):
     assert env.deal()["blocked_reason"] == "missing_insured_info"
     out = env.inbound(FULL)
     assert out["routed"] == "quoting_queue"
+    assert "reply to thank them" in env.fake.tasks[-1]["subject"]   # agent replies; no automated text
     d = env.deal()
     assert d["year_built"] == "1998" and d["building_square_footgae"] == 2400
     assert d["foundation_type"] == "Crawl space" and d["number_of_stories"] == 2
