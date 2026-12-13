@@ -91,7 +91,8 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 ## Quote-sent text (added 2026-12-13)
 
 - **Done 2026-12-13:** deal property `quote_sent_sms_status` (dropdown, values `released` and `not_eligible_for_sms`) created.
-- **Still needed:** approval of message #8, and a new HubSpot workflow that sends message #8. The service cannot create or read workflows (the workflows API returned 403), so you build it.
+- **Message #8 approved 2026-12-13.**
+- **Still needed:** a new HubSpot workflow that sends message #8. The service cannot create or read workflows (the workflows API returned 403), so you build it.
 - Stage: Quote Sent is `51423832` (verified against the dealstage options). The sweep reads `hs_v2_date_entered_51423832`, HubSpot's standard "date entered stage" property.
 - Same gates as the missing-info text: verified form consent, no opt-out or STOP, go-live cutoff, owner and exclusion rules, 8am-8pm Eastern and at the property address.
 - A deal that has already moved past Quote Sent, or entered it more than 24 hours ago, is not texted. One text per deal, ever.

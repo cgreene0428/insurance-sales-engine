@@ -98,7 +98,7 @@ There is no re-subscribe by text. Texting again needs new written consent, and s
 
 Carriers require toll-free numbers to confirm opt-outs. If Aircall does not already auto-reply to STOP on the 866 line, check with Aircall before going live; that confirmation would come from Aircall, not from this service.
 
-## 8. Quote sent heads-up - DRAFT, needs your approval
+## 8. Quote sent heads-up - APPROVED by the owner 2026-12-13
 *Sent by:* a NEW HubSpot workflow (see README, "Quote-sent text"), once per deal, when a New Business deal moves to **Quote Sent**.
 *Rules:* only with verified form consent and no opt-out; only while the deal is still in Quote Sent; only if it entered Quote Sent in the last 24 hours; 8am-8pm Eastern and 8am-8pm at the property address, otherwise it waits for the next morning. There is no reminder and no automated reply. If the customer texts back, the deal owner gets a task and answers in Aircall.
 
