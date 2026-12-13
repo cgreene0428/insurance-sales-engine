@@ -73,7 +73,8 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 - HubSpot has no conditional (ETag) writes. Edits made in the meantime are detected by re-reading just before writing, which leaves a window of milliseconds. Per-deal locks stop this service from racing itself, but they cannot stop a human editing at the same moment.
 - SQLite supports a single host. Use Postgres for more than one worker host.
 - The approved first message (Option A) is 261 characters (2 SMS segments) with four missing items and a 6-letter first name, and 1 segment with one item. It must stay in plain GSM-7 characters.
-- STOP is applied to the sender's number even when no request matches. The contact's `sms_receiving_allowed` is set to false for every contact found with that number.
+- STOP is applied to the sender's number even when no request matches. The contact's `sms_receiving_allowed` is set to false for every contact found with that number, and each of those contacts gets an "SMS OPT-OUT" note (date and time, last 4 digits, Aircall message id, no message text). The service sends no STOP reply and does not offer re-subscribe by text.
+- The service's block on the number is permanent. Other SMS tools in HubSpot only honor the opt-out if they check `sms_receiving_allowed` (or their own opt-out fields), so check that any other SMS workflow excludes contacts where it is false.
 
 ## Status update 2026-12-13
 

@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from typing import Any
 
 from .config import Mapping, Settings, cutoff_epoch
@@ -141,6 +142,26 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
     return ConsentResult(True, "verified form consent", phone, contact_id)
 
 
+def optout_note_body(phone: str, message_id: str | None, reason: str, now: datetime | None = None) -> str:
+    """Contact-record note for an SMS opt-out. No message text, only the last 4 digits."""
+    now = now or datetime.now(timezone.utc)
+    et = now.astimezone(ZoneInfo("America/New_York")).strftime("%b %d, %Y %I:%M %p ET")
+    how = "replied STOP (or another opt-out keyword)" if reason == "customer revoked" else "asked not to be texted"
+    last4 = (phone or "")[-4:] or "????"
+    lines = [
+        "<p><strong>SMS OPT-OUT</strong></p>",
+        f"<p>On {et} the customer {how} by text from the number ending {last4} "
+        "to our line +1 866-694-1514.</p>",
+        "<p>They have been removed from all future SMS campaigns: SMS consent "
+        "(sms_receiving_allowed) was set to false and the number is permanently blocked "
+        "in the quote recovery service.</p>",
+        "<p>Do not text this contact again unless they give new written consent.</p>",
+    ]
+    if message_id:
+        lines.append(f"<p>Aircall message id: {message_id}</p>")
+    return "".join(lines)
+
+
 def apply_revocation(hs: Any, store: Any, mapping: Mapping, phone: str, message_id: str | None,
                      reason: str) -> list[dict[str, Any]]:
     """Suppress the number everywhere we control, regardless of earlier consent.
@@ -153,6 +174,9 @@ def apply_revocation(hs: Any, store: Any, mapping: Mapping, phone: str, message_
         hs.update_contact(cid, {consent_prop: "false"})
         store.audit(deal_id=None, prop=f"contact:{cid}:{consent_prop}", new="false", source="sms_revocation",
                     review_status="applied", message_id=message_id)
+        # Document the opt-out on the contact record itself (one note per contact and number).
+        if store.once(f"optout-note:{cid}:{phone}"):
+            hs.create_contact_note(cid, optout_note_body(phone, message_id, reason))
     status_prop = mapping.ctl("sms_info_request_status")
     deals = {c["deal_id"] for c in closed}
     for cid in contact_ids:

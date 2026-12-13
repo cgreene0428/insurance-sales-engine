@@ -87,16 +87,16 @@ No problem, [First name]. We'll look that up for you. - The Flood Insurance Guru
 |---|---|---|---|
 | - | 74 | 1 | No problem, Robert. We'll look that up for you. - The Flood Insurance Guru |
 
-## 7. STOP confirmation
-*Sent by:* ONLY if the 866 line does not already auto-reply to STOP (test first)
+## 7. STOP confirmation - NOT USED (owner decision)
+The service sends no reply of its own to STOP. When a customer texts STOP (or asks not to be texted), the service:
 
-```
-The Flood Insurance Guru: You're unsubscribed and won't receive more texts from us.
-```
+1. Removes them from all future SMS: it sets `sms_receiving_allowed` to false on every contact with that number and permanently blocks the number in the service. A later change back to true does not unblock it.
+2. Stops any open request on their deals (status set to Suppressed, so the reminder never goes out).
+3. Documents it on the contact record with a note: "SMS OPT-OUT", the date and time (Eastern), the last 4 digits of the number, that it came in on +1 866-694-1514, that they were removed from all future SMS, and the Aircall message id. There is one note per contact and number, and the note never includes the customer's message text.
 
-| Example | Characters | Segments | Rendered |
-|---|---|---|---|
-| - | 83 | 1 | The Flood Insurance Guru: You're unsubscribed and won't receive more texts from us. |
+There is no re-subscribe by text. Texting again needs new written consent, and someone has to lift the block in the service by hand.
+
+Carriers require toll-free numbers to confirm opt-outs. If Aircall does not already auto-reply to STOP on the 866 line, check with Aircall before going live; that confirmation would come from Aircall, not from this service.
 
 ## Wording the service uses for each missing item
 

@@ -423,3 +423,32 @@ def test_stage_watch_ignores_deals_that_replied(make_env):
     env.inbound("hello")
     env.deal()["dealstage"] = "1457083701"
     assert _watch(env) == []
+
+
+def test_stop_documents_contact_record(make_env):
+    env = make_env()
+    env.add_deal()
+    released(env)
+    assert env.inbound("STOP")["outcome"] == "suppressed"
+    notes = [n for n in env.fake.notes if n.get("contact_id") == "c1"]
+    assert len(notes) == 1
+    body = notes[0]["body"]
+    assert "SMS OPT-OUT" in body and "removed from all future SMS" in body and "0101" in body
+    assert "STOP" in body and "+1 504" not in body  # only the last 4 digits
+    assert env.fake.contacts["c1"]["properties"]["sms_receiving_allowed"] == "false"
+    assert env.deal()["sms_info_request_status"] == "suppressed"
+    # A second STOP from the same number does not add a second note.
+    env.inbound("STOP")
+    assert len([n for n in env.fake.notes if n.get("contact_id") == "c1"]) == 1
+
+
+def test_stop_blocks_future_texts_even_if_consent_reset(make_env):
+    env = make_env()
+    env.add_deal()
+    released(env)
+    env.inbound("STOP")
+    # Someone later flips consent back on and the deal re-enters a monitored stage.
+    env.fake.contacts["c1"]["properties"]["sms_receiving_allowed"] = "true"
+    env.fake.add_deal("d2", {**env.deal(), "sms_info_request_status": None, "dealstage": "1457083702"}, ["c1"])
+    env.allow_all()
+    assert env.research("d2")["release"]["released"] is False

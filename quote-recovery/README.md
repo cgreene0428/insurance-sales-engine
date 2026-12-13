@@ -6,7 +6,7 @@ A closed loop for flood quote requests that are missing information:
 2. **Summarize.** Write the existing `missing_information`, `missing_information_summary`, `missing_info_owner` and `blocked_reason` properties. The summary comes from fixed phrases, never from AI, so it cannot contain internal notes or PII.
 3. **Release to SMS.** This happens only after research is committed and verified, and only when every consent gate passes. The release is one final write (`sms_info_request_id`, `sms_info_request_status=released`). The existing HubSpot workflow **FIG | Aircall SMS | Missing Quote Information (1949835438)** sends the message from +1 866-694-1514.
 4. **Inbound reply.** The Aircall `message.received` webhook is authenticated and deduplicated, then queued. A worker then:
-   - applies STOP first
+   - applies STOP first: removes the customer from all future SMS (`sms_receiving_allowed`=false plus a permanent block in the service), suppresses their open requests, and adds an "SMS OPT-OUT" note to the contact record
    - matches the reply to exactly one open request
    - locks the deal and pauses reminders
    - sends Claude only the message text and field names

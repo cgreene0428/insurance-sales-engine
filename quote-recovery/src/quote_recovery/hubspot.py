@@ -29,6 +29,7 @@ from .logging_utils import get_logger
 log = get_logger(__name__)
 
 NOTE_TO_DEAL = 214
+NOTE_TO_CONTACT = 202
 TASK_TO_DEAL = 216
 
 
@@ -50,6 +51,7 @@ class HubSpot(Protocol):
     def find_contacts_by_phone(self, e164: str) -> list[str]: ...
     def get_contact_deals(self, contact_id: str) -> list[str]: ...
     def create_note(self, deal_id: str, body: str) -> str: ...
+    def create_contact_note(self, contact_id: str, body: str) -> str: ...
     def create_task(self, deal_id: str, subject: str, body: str, owner_id: str | None) -> str: ...
     def get_property(self, object_type: str, name: str) -> dict[str, Any] | None: ...
 
@@ -143,6 +145,13 @@ class HubSpotREST:
             "properties": {"hs_note_body": body, "hs_timestamp": int(time.time() * 1000)},
             "associations": [{"to": {"id": deal_id},
                               "types": [{"associationCategory": "HUBSPOT_DEFINED", "associationTypeId": NOTE_TO_DEAL}]}]})
+        return str(res.get("id"))
+
+    def create_contact_note(self, contact_id, body):
+        res = self._req("POST", "/crm/v3/objects/notes", json={
+            "properties": {"hs_note_body": body, "hs_timestamp": int(time.time() * 1000)},
+            "associations": [{"to": {"id": contact_id},
+                              "types": [{"associationCategory": "HUBSPOT_DEFINED", "associationTypeId": NOTE_TO_CONTACT}]}]})
         return str(res.get("id"))
 
     def create_task(self, deal_id, subject, body, owner_id):
@@ -290,6 +299,12 @@ class FakeHubSpot:
         self.notes.append({"id": nid, "deal_id": deal_id, "body": body})
         return nid
 
+    def create_contact_note(self, contact_id, body):
+        self._maybe_fail()
+        nid = "note_" + uuid.uuid4().hex[:8]
+        self.notes.append({"id": nid, "contact_id": contact_id, "body": body})
+        return nid
+
     def create_task(self, deal_id, subject, body, owner_id):
         self._maybe_fail()
         tid = "task_" + uuid.uuid4().hex[:8]
@@ -361,6 +376,12 @@ class GuardedHubSpot:
         if self._allowed("deal", deal_id):
             return self.inner.create_note(deal_id, body)
         self._record("create_note", "deal", deal_id, {"body": body})
+        return "dryrun_note"
+
+    def create_contact_note(self, contact_id, body):
+        if self._allowed("contact", contact_id):
+            return self.inner.create_contact_note(contact_id, body)
+        self._record("create_note", "contact", contact_id, {"body": body})
         return "dryrun_note"
 
     def create_task(self, deal_id, subject, body, owner_id):
