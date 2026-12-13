@@ -123,7 +123,7 @@ def test_two_different_values_in_one_reply_is_conflict():
 
 def test_summary_is_customer_friendly_and_uses_api_values():
     s = customer_summary(M, ["year_built", "square_footage", "foundation_type"])
-    assert s.startswith("the year your home was built, your building's square footage and your foundation type")
+    assert s.startswith("the year it was built, the square footage and the foundation type")
     assert missing_information_values(M, ["property_type", "occupancy", "number_of_floors"]) == \
         ["property_type", "number_of_floors"]
 
@@ -226,3 +226,13 @@ def test_live_mode_requires_go_live_cutoff():
     assert any("QR_GO_LIVE_CUTOFF" in b for b in Settings(mode="live").production_blockers())
     s = Settings(mode="live", go_live_cutoff="not-a-date")
     assert any("not an ISO" in b for b in s.production_blockers())
+
+
+def test_approved_first_message_is_gsm7_and_two_segments_max():
+    from quote_recovery.requirements import render_sms_preview
+    worst = customer_summary(M, ["street_address", "year_built", "square_footage", "foundation_type",
+                                 "number_of_floors"])
+    t = render_sms_preview(worst, "Christopher")
+    assert all(ord(c) < 128 for c in t)          # no curly quotes or long dashes
+    assert t.startswith("Hi Christopher, it's The Flood Insurance Guru") and t.endswith("Reply STOP to opt out.")
+    assert len(t) <= 3 * 153

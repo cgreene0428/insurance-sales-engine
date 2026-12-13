@@ -27,8 +27,8 @@ def test_01_customer_provides_every_field(make_env):
     env = make_env({FULL: FULL_X})
     env.add_deal()
     r = released(env)
-    assert r["release"]["sms_preview"].startswith("Hi, this is Flood Insurance Guru.")
-    assert "the year your home was built" in r["release"]["summary"]
+    assert r["release"]["sms_preview"].startswith("Hi [First name], it's The Flood Insurance Guru about your flood quote.")
+    assert "the year it was built" in r["release"]["summary"]
     assert env.deal()["sms_info_request_status"] == "released"
     assert env.deal()["missing_info_owner"] == "insured"
     assert env.deal()["blocked_reason"] == "missing_insured_info"

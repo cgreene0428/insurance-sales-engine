@@ -58,11 +58,12 @@ def customer_summary(mapping: Mapping, logical_fields: list[str]) -> str:
     return join_human(phrases)
 
 
-SMS_TEMPLATE = ("Hi, this is Flood Insurance Guru. After reviewing your quote request, we still need: "
-                "{summary}. Please reply with these details or let us know if you need help. "
-                "Reply STOP to opt out.")
+# Owner-approved first message (Option A, 2026-12-13). The HubSpot workflow holds the real text;
+# this copy is for previews and length checks. Keep to plain GSM-7 characters.
+SMS_TEMPLATE = ("Hi {first_name}, it's The Flood Insurance Guru about your flood quote. To finish it we need "
+                "{summary}. Just reply to this text. Reply STOP to opt out.")
 
 
-def render_sms_preview(summary: str) -> str:
+def render_sms_preview(summary: str, first_name: str = "[First name]") -> str:
     """Preview of what the HubSpot workflow will send (the workflow owns the real text)."""
-    return SMS_TEMPLATE.format(summary=summary)
+    return SMS_TEMPLATE.format(summary=summary, first_name=first_name)

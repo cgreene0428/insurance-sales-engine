@@ -7,7 +7,7 @@ Character counts use a sample first name of 6 letters ("Robert"). Messages use o
 **Not sent automatically:** wrong-person replies, contradictions, and anything about coverage, price, carriers or eligibility. Those go to an agent.
 **Send window:** 8am-9pm in the customer's local time (set in the workflow's time windows).
 
-## 1. First request
+## 1. First request - APPROVED (Option A, 2026-12-13)
 *Sent by:* Workflow, when the service releases the deal
 
 ```
