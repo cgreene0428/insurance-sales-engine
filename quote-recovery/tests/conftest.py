@@ -19,14 +19,20 @@ from quote_recovery.wiring import build  # noqa: E402
 
 APPROVED = "+18666941514"
 EXCLUDED_205 = "+12055550100"   # placeholder for the excluded 205 number
-FORM_ID = "test-quote-form-guid"
+FORM_ID = "test-submission-id"
+CONSENT_LABEL = ("Text me about my quote. I consent to receive SMS notifications, alerts and occasional marketing "
+                 "communication from The Flood Insurance Guru. Message frequency varies. Message and data rates may "
+                 "apply. Reply STOP to unsubscribe at any time.")
 CONSENT_TS = "2026-12-01T15:00:00.000Z"
 
 
-def consent_history(phone: str, form_id: str = FORM_ID, value: str = "true") -> dict:
+def consent_history(phone: str, form_id: str = FORM_ID, value: str = "true", label: str = CONSENT_LABEL) -> dict:
+    # Mirrors live HubSpot data: consent and phone come from different submission ids, seconds apart.
     return {
-        "sms_receiving_allowed": [{"value": value, "timestamp": CONSENT_TS, "sourceType": "FORM", "sourceId": form_id}],
-        "phone": [{"value": phone, "timestamp": CONSENT_TS, "sourceType": "FORM", "sourceId": form_id}],
+        "sms_receiving_allowed": [{"value": value, "timestamp": CONSENT_TS, "sourceType": "FORM",
+                                   "sourceId": form_id, "sourceLabel": label}],
+        "phone": [{"value": phone, "timestamp": "2026-12-01T14:59:14.000Z", "sourceType": "FORM",
+                   "sourceId": "other-submission-id", "sourceLabel": "Phone"}],
     }
 
 
@@ -36,7 +42,7 @@ class Env:
         self.store = Store(":memory:")
         self.extractor = ScriptedExtractor(extractor_scripts or {})
         self.settings = Settings(mode=mode, approved_sms_number=APPROVED, excluded_sms_numbers=[EXCLUDED_205],
-                                 approved_consent_form_ids=[FORM_ID], test_deal_allowlist=[],
+                                 test_deal_allowlist=[],
                                  request_cooldown_hours=72)
         self.mapping = Mapping.load()
         self.providers = providers or []

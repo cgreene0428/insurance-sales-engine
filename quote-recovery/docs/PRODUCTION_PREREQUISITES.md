@@ -74,3 +74,13 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 - SQLite supports a single host. Use Postgres for more than one worker host.
 - The message template is 337 characters (3 SMS segments) when four fields are requested.
 - STOP is applied to the sender's number even when no request matches. The contact's `sms_receiving_allowed` is set to false for every contact found with that number.
+
+## Status update 2026-12-13
+
+- **Gate properties created** (owner approved): `sms_info_request_id`, `sms_info_request_status`.
+- **Sold-book exclusion:** not needed. Scope is the New Business pipeline only.
+- **Consent (resolved, design changed):** reading `sms_receiving_allowed` history on live contacts showed `sourceId` is unique to each submission, not to each form. The original check matched on form ID, so it would have refused everyone. Consent is now verified by `sourceType=FORM` plus the exact checkbox wording (`approved_consent_labels` in `config/property_mapping.json`), plus a form-captured phone within 10 minutes that still matches. A simulation on four real history patterns passed three; the fourth was refused correctly (no phone). `QR_APPROVED_CONSENT_FORM_IDS` is now optional.
+- **Consent wording note:** the checkbox also covers "occasional marketing communication". That covers these service texts too. Have your compliance contact confirm the wording, since this is your SMS consent.
+- **Aircall:** 866-694-1514 is line id 713152 ("800 number"), open. There are two 205 lines, 205-451-4294 and 205-624-0191; both are excluded in code. The account has no webhooks yet. Create one at deployment (README step 6). The Aircall MCP connector needs the AI Assist package; the Composio Aircall connection works for read checks.
+- **HubSpot forms scope:** the Composio HubSpot key lacks the `forms` scope, so form definitions were not listed. This is not needed now that consent is matched by wording.
+- **D1–D5 accepted as defaults** (owner said proceed): building details required; stories writable from SMS; `missing_information_summary` becomes customer-safe text; stage unchanged on release; the scheduled sweep picks up completed deals.

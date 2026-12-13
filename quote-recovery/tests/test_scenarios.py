@@ -233,7 +233,7 @@ def test_12_no_valid_sms_consent(make_env):
 def test_12b_consent_from_unapproved_form_or_other_phone(make_env):
     from conftest import consent_history
     env = make_env()
-    env.add_deal(history=consent_history("+15045550101", form_id="some-other-form"))
+    env.add_deal(history=consent_history("+15045550101", label="Sign me up for the newsletter"))
     assert env.research()["release"]["reason"] == "consent captured by a form that is not approved"
     env2 = make_env()
     env2.add_deal(history=consent_history("+15045559999"))

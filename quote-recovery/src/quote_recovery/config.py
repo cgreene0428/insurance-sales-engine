@@ -29,6 +29,9 @@ def _list(name: str) -> list[str]:
     return [p.strip() for p in raw.split(",") if p.strip()]
 
 
+EXCLUDED_205_NUMBERS = ("+12054514294", "+12056240191")  # owner: "Do NOT use the 205 number"
+
+
 @dataclass
 class Settings:
     mode: str = "dry_run"
@@ -87,7 +90,9 @@ class Settings:
             aircall_api_id=os.environ.get("AIRCALL_API_ID") or None,
             aircall_api_token=os.environ.get("AIRCALL_API_TOKEN") or None,
             approved_sms_number=normalize_phone(os.environ.get("QR_APPROVED_SMS_NUMBER", "+18666941514")) or "",
-            excluded_sms_numbers=[n for n in (normalize_phone(x) for x in _list("QR_EXCLUDED_SMS_NUMBERS")) if n],
+            # Both Aircall 205 lines (verified 2026-12-13) are excluded even if the env var is empty.
+            excluded_sms_numbers=sorted({n for n in (normalize_phone(x) for x in
+                                         _list("QR_EXCLUDED_SMS_NUMBERS") + list(EXCLUDED_205_NUMBERS)) if n}),
             anthropic_model=os.environ.get("QR_ANTHROPIC_MODEL", "claude-opus-5-5"),
             anthropic_effort=os.environ.get("QR_ANTHROPIC_EFFORT", "medium"),
             extraction_enabled=_bool("QR_EXTRACTION_ENABLED", True),
@@ -116,8 +121,6 @@ class Settings:
             return out
         if not self.live_mode_approved:
             out.append("QR_LIVE_MODE_APPROVED is not true (owner approval required)")
-        if not self.approved_consent_form_ids:
-            out.append("QR_APPROVED_CONSENT_FORM_IDS is empty: no consent can be verified")
         if not self.hubspot_access_token:
             out.append("HUBSPOT_ACCESS_TOKEN not set")
         if not self.aircall_webhook_token:

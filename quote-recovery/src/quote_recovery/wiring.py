@@ -32,6 +32,8 @@ def build(settings: Settings | None = None, mapping: Mapping | None = None, stor
     if blockers:
         raise RuntimeError("live mode refused: " + "; ".join(blockers))
     mapping = mapping or Mapping.load()
+    if settings.mode == "live" and not (mapping.contact.get("approved_consent_labels") or settings.approved_consent_form_ids):
+        raise RuntimeError("live mode refused: no approved consent wording or form configured")
     store = store or Store(settings.database_path)
     if hubspot is None:
         hubspot = HubSpotREST(settings.hubspot_access_token, settings.hubspot_base_url) \

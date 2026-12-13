@@ -69,6 +69,10 @@ def select_insured_contact(settings: Settings, deal_contacts: list[dict[str, Any
     return None, "multiple contacts on deal and no single insured association label"
 
 
+def _norm_label(s: Any) -> str:
+    return " ".join(str(s or "").split()).casefold()
+
+
 def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping, contact_id: str) -> ConsentResult:
     cp = mapping.contact
     consent_prop, phone_prop = cp["consent"], cp["recipient_phone"]
@@ -106,17 +110,20 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
         return no("latest consent history entry is not affirmative", phone)
     if latest.get("sourceType") != "FORM":
         return no("consent not captured by a form submission", phone)
-    if not settings.approved_consent_form_ids:
-        return no("no approved consent form configured", phone)
-    if str(latest.get("sourceId")) not in settings.approved_consent_form_ids:
+    # HubSpot records the consent checkbox's label as sourceLabel. sourceId is per
+    # submission, so the approved wording (or an explicitly approved sourceId) is the key.
+    labels = {_norm_label(x) for x in cp.get("approved_consent_labels", [])}
+    ids = set(settings.approved_consent_form_ids)
+    if not labels and not ids:
+        return no("no approved consent wording or form configured", phone)
+    if _norm_label(latest.get("sourceLabel")) not in labels and str(latest.get("sourceId")) not in ids:
         return no("consent captured by a form that is not approved", phone)
     consent_ts = _ts(latest.get("timestamp"))
 
-    # ...and the phone submitted on that same form must be the recipient phone,
-    # and must still be the current value.
+    # ...and a phone captured by a form submission around the same time must be the
+    # recipient phone, and must still be the current value.
     phone_hist = hist.get(phone_prop) or []
     same_submission = [h for h in phone_hist if h.get("sourceType") == "FORM"
-                       and str(h.get("sourceId")) == str(latest.get("sourceId"))
                        and consent_ts is not None and _ts(h.get("timestamp")) is not None
                        and abs(_ts(h["timestamp"]) - consent_ts) <= settings.consent_phone_match_window_seconds]
     if not same_submission:

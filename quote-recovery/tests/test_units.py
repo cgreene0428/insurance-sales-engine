@@ -189,7 +189,13 @@ def test_log_redaction():
 def test_live_mode_refuses_without_approvals():
     s = Settings(mode="live")
     blockers = s.production_blockers()
-    assert any("APPROVED" in b for b in blockers) and any("CONSENT_FORM_IDS" in b for b in blockers)
+    assert any("APPROVED" in b for b in blockers)
+
+
+def test_live_consent_uses_verified_label_from_mapping():
+    from quote_recovery.config import Mapping
+    labels = Mapping.load().contact["approved_consent_labels"]
+    assert labels and "Reply STOP" in labels[0]
 
 
 def test_aircall_payload_variants_from_docs():
@@ -205,3 +211,11 @@ def test_aircall_payload_variants_from_docs():
         assert m.event == "message.received"
         assert m.external_number == "+13005550123"
         assert m.our_number == "+18666941514"
+
+
+def test_both_205_lines_always_excluded(monkeypatch):
+    from quote_recovery.config import Settings
+    monkeypatch.delenv("QR_EXCLUDED_SMS_NUMBERS", raising=False)
+    s = Settings.from_env()
+    assert {"+12054514294", "+12056240191"} <= set(s.excluded_sms_numbers)
+    assert s.approved_sms_number == "+18666941514"
