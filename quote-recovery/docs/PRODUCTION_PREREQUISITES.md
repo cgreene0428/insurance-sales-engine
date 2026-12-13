@@ -87,3 +87,12 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 - **D1–D5 accepted as defaults** (owner said proceed): building details required; stories writable from SMS; `missing_information_summary` becomes customer-safe text; stage unchanged on release; the scheduled sweep picks up completed deals.
 - **Going forward only (owner, 2026-12-13):** no existing contacts or deals are enrolled. `QR_GO_LIVE_CUTOFF` is required in live mode. A deal must be created on or after the cutoff, and so must its insured contact. A new deal for a returning customer is therefore not texted either.
 - **Send window (owner, 2026-12-13):** 8am-8pm Eastern and 8am-8pm in the zone of the property address (not the phone number). A held release becomes a delayed `release` job, and only the newest research run may release. Live mode refuses to start with the window disabled.
+
+## Quote-sent text (added 2026-12-13)
+
+- **Needs approval:** new deal property `quote_sent_sms_status` (dropdown, values `released` and `not_eligible_for_sms`), plus a new HubSpot workflow that sends message #8. The service cannot create or read workflows (the workflows API returned 403), so you build it.
+- Stage: Quote Sent is `51423832` (verified against the dealstage options). The sweep reads `hs_v2_date_entered_51423832`, HubSpot's standard "date entered stage" property.
+- Same gates as the missing-info text: verified form consent, no opt-out or STOP, go-live cutoff, owner and exclusion rules, 8am-8pm Eastern and at the property address.
+- A deal that has already moved past Quote Sent, or entered it more than 24 hours ago, is not texted. One text per deal, ever.
+- Replies within 14 days (`QR_NOTICE_REPLY_WINDOW_DAYS`) create a task for the deal owner. If the same number also has a deal waiting on missing information, the reply goes to the exception queue instead of guessing.
+- Turn it off with `QR_QUOTE_NOTICE_ENABLED=false`.

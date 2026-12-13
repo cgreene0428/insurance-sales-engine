@@ -10,6 +10,7 @@ from .extraction import ClaudeExtractor, Extractor, ScriptedExtractor
 from .hubspot import FakeHubSpot, GuardedHubSpot, HubSpotREST
 from .outbound import Outbound
 from .processor import InboundProcessor
+from .quote_notice import QuoteSentNotice
 from .research import FemaNfhlProvider, HTTPAgentProvider, ResearchProvider, ResearchService
 from .store import Store
 
@@ -23,6 +24,7 @@ class App:
     processor: InboundProcessor
     research: ResearchService
     outbound: Outbound
+    notice: QuoteSentNotice
 
 
 def build(settings: Settings | None = None, mapping: Mapping | None = None, store: Store | None = None,
@@ -54,4 +56,5 @@ def build(settings: Settings | None = None, mapping: Mapping | None = None, stor
     outbound = Outbound(hs, store, settings, mapping)
     research = ResearchService(hs, store, settings, mapping, providers, outbound)
     processor = InboundProcessor(hs, store, settings, mapping, extractor)
-    return App(settings, mapping, store, hs, processor, research, outbound)
+    notice = QuoteSentNotice(hs, store, settings, mapping)
+    return App(settings, mapping, store, hs, processor, research, outbound, notice)

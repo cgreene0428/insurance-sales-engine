@@ -22,6 +22,8 @@ def run_job(app: App, job: dict[str, Any]) -> Any:
         return app.research.run(str(payload["deal_id"]))
     if kind == "release":  # held for the send window
         return app.outbound.release_deferred(str(payload["deal_id"]), payload["run_id"], payload["fields"])
+    if kind == "quote_notice":  # quote-sent heads-up text
+        return app.notice.release(str(payload["deal_id"]))
     raise PermanentError(f"unknown job kind {kind}")
 
 

@@ -82,6 +82,8 @@ class InboundProcessor:
         match = self._match(msg)
         if "deal_id" not in match or match.get("outcome") == "exception":
             return match
+        if "notice" in match:
+            return self._notice_reply(msg, match["deal_id"])
         corr, deal_id = match["correlation"], match["deal_id"]
         self.store.add_message(correlation_id=corr["id"], provider_message_id=msg.message_id,
                                direction="inbound", phone=phone, body=msg.body)
@@ -95,9 +97,12 @@ class InboundProcessor:
         m, s = self.mapping, self.settings
         phone = msg.external_number or ""
         corrs = self.store.open_correlations_for_phone(phone, s.correlation_window_days)
+        notices = self.store.recent_notices_for_phone(phone, s.notice_reply_window_days)
         if not corrs:
+            if notices:
+                return self._match_notice(msg, notices)
             return self._exception("unmatched_sender", msg, detail="no open information request for this number")
-        if len({c["deal_id"] for c in corrs}) > 1:
+        if len({c["deal_id"] for c in corrs} | {n["deal_id"] for n in notices}) > 1:
             return self._exception("ambiguous_sender", msg, detail="open requests on more than one deal")
         corr = corrs[0]
         deal = self.hs.get_deal(corr["deal_id"], self._props())
@@ -118,6 +123,33 @@ class InboundProcessor:
             return self._exception("multiple_active_deals", msg, deal_id=corr["deal_id"],
                                    detail=f"sender has {len(others) + 1} active deals; needs manual matching")
         return {"correlation": corr, "deal_id": corr["deal_id"]}
+
+    def _match_notice(self, msg: AircallMessage, notices: list[dict[str, Any]]) -> dict[str, Any]:
+        """A reply to the quote-sent heads-up. Only a task is created, so the checks are lighter,
+        but the deal must still be unambiguous."""
+        m, s = self.mapping, self.settings
+        deals = {n["deal_id"] for n in notices}
+        if len(deals) > 1:
+            return self._exception("ambiguous_sender", msg, detail="quote-sent texts on more than one deal")
+        deal_id = next(iter(deals))
+        phone = msg.external_number or ""
+        for cid in self.hs.find_contacts_by_phone(phone):
+            for did in self.hs.get_contact_deals(cid):
+                if did != deal_id and deal_eligible(m, s, self.hs.get_deal(did, self._props())["properties"]).ok:
+                    return self._exception("multiple_active_deals", msg, deal_id=deal_id,
+                                           detail="sender also has a deal waiting on information; needs manual matching")
+        return {"notice": notices[0], "deal_id": deal_id}
+
+    def _notice_reply(self, msg: AircallMessage, deal_id: str) -> dict[str, Any]:
+        """No AI, no deal edits, no automated answer: the deal owner replies in Aircall."""
+        props = self.hs.get_deal(deal_id, self._props())["properties"]
+        if self.store.once(f"notice-reply-task:{msg.message_id}"):
+            review_task(self.hs, self.settings, deal_id, props,
+                        "Customer replied to the quote-sent text - reply to them",
+                        f"The customer texted back after the quote-sent heads-up (Aircall message {msg.message_id}). "
+                        "Read and answer it in Aircall. Nothing on the deal was changed.\n"
+                        "Do not promise coverage or eligibility in a reply without licensed review.")
+        return {"outcome": "notice_reply", "deal_id": deal_id}
 
     # ------------------------------------------------------------------ main work
     def _process_for_deal(self, msg: AircallMessage, corr: dict[str, Any], deal_id: str) -> dict[str, Any]:

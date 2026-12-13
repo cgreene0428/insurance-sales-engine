@@ -4,6 +4,7 @@
   python -m quote_recovery.cli check-schema       # verify mapping against HubSpot property definitions
   python -m quote_recovery.cli research-sweep     # enqueue research for monitored deals
   python -m quote_recovery.cli research <deal_id> # run research for one deal now
+  python -m quote_recovery.cli quote-sent-sweep   # queue the quote-sent heads-up text for new Quote Sent deals
   python -m quote_recovery.cli work               # drain the queue once
   python -m quote_recovery.cli exceptions         # human-review queue
   python -m quote_recovery.cli dry-run-writes     # what dry-run would have written
@@ -75,7 +76,7 @@ def research_sweep(app) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="quote_recovery")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("preflight", "check-schema", "research-sweep", "stage-watch", "work", "exceptions", "dry-run-writes", "aircall-check"):
+    for c in ("preflight", "check-schema", "research-sweep", "stage-watch", "quote-sent-sweep", "work", "exceptions", "dry-run-writes", "aircall-check"):
         sub.add_parser(c)
     r = sub.add_parser("research")
     r.add_argument("deal_id")
@@ -93,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "stage-watch":
         from .stage_watch import check_stage_changes
         print(json.dumps(check_stage_changes(app.hs, app.store, app.mapping, app.settings), indent=2))
+    elif args.cmd == "quote-sent-sweep":
+        print(f"queued {app.notice.sweep()} deals for the quote-sent text")
     elif args.cmd == "research-sweep":
         print(f"enqueued {research_sweep(app)} deals")
     elif args.cmd == "research":

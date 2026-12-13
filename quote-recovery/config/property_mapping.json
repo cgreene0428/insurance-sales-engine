@@ -76,6 +76,16 @@
         "suppressed",
         "not_eligible_for_sms"
       ]
+    },
+    "quote_sent_sms_status": {
+      "name": "quote_sent_sms_status",
+      "type": "enumeration",
+      "proposed_new": true,
+      "values": [
+        "released",
+        "not_eligible_for_sms"
+      ],
+      "_note": "Quote-sent heads-up text. The new HubSpot workflow enrolls on 'released' only. Set only by the quote recovery service."
     }
   },
   "contact_properties": {
@@ -403,5 +413,6 @@
     "number_of_floors",
     "effective_date"
   ],
-  "_required_note": "The deal-sweep Quoting Agent treats only address/property type/effective date/contact as blocking. Building fields are listed here because of the 'Need Info: Missing Building Info' stage and your examples. Edit this list to change what triggers an SMS request."
+  "_required_note": "The deal-sweep Quoting Agent treats only address/property type/effective date/contact as blocking. Building fields are listed here because of the 'Need Info: Missing Building Info' stage and your examples. Edit this list to change what triggers an SMS request.",
+  "quote_sent_stage_id": "51423832"
 }

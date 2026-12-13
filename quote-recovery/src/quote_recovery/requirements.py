@@ -67,3 +67,14 @@ SMS_TEMPLATE = ("Hi {first_name}, it's The Flood Insurance Guru about your flood
 def render_sms_preview(summary: str, first_name: str = "[First name]") -> str:
     """Preview of what the HubSpot workflow will send (the workflow owns the real text)."""
     return SMS_TEMPLATE.format(summary=summary, first_name=first_name)
+
+
+# Quote-sent heads-up (owner wording, 2026-12-13). Sent by the HubSpot workflow;
+# the service only decides who gets it and when.
+QUOTE_SENT_TEMPLATE = ("Hi {first_name}, this is Chris with The Flood Insurance Guru. Just wanted to let you know "
+                       "we just sent over your flood insurance proposal, so it should be in your email. Sometimes "
+                       "it can hit your spam folder, so I wanted to give you a heads up. Reply STOP to opt out.")
+
+
+def render_quote_sent_preview(first_name: str = "[First name]") -> str:
+    return QUOTE_SENT_TEMPLATE.format(first_name=first_name)

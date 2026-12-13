@@ -89,6 +89,9 @@ class Settings:
     send_window_start_hour: int = 8
     send_window_end_hour: int = 20
     reminder_delay_hours: float = 48
+    quote_notice_enabled: bool = True
+    quote_notice_max_age_hours: float = 24
+    notice_reply_window_days: int = 14
     quoting_agent_trigger_url: str | None = None
     move_to_need_info_stage_on_release: bool = False
     review_task_owner_id: str | None = None
@@ -134,6 +137,9 @@ class Settings:
             max_job_attempts=int(os.environ.get("QR_MAX_JOB_ATTEMPTS", "5")),
             lock_ttl_seconds=int(os.environ.get("QR_LOCK_TTL_SECONDS", "300")),
             reminder_delay_hours=float(os.environ.get("QR_REMINDER_DELAY_HOURS", "48")),
+            quote_notice_enabled=os.environ.get("QR_QUOTE_NOTICE_ENABLED", "true").lower() == "true",
+            quote_notice_max_age_hours=float(os.environ.get("QR_QUOTE_NOTICE_MAX_AGE_HOURS", "24")),
+            notice_reply_window_days=int(os.environ.get("QR_NOTICE_REPLY_WINDOW_DAYS", "14")),
             quoting_agent_trigger_url=os.environ.get("QR_QUOTING_AGENT_TRIGGER_URL") or None,
             move_to_need_info_stage_on_release=_bool("QR_MOVE_TO_NEED_INFO_STAGE_ON_RELEASE"),
             review_task_owner_id=os.environ.get("QR_REVIEW_TASK_OWNER_ID") or None,
@@ -172,6 +178,7 @@ class Mapping:
         self.monitored_stage_ids: set[str] = set(data["monitored_stage_ids"])
         self.excluded_stage_ids: dict[str, str] = dict(data["excluded_stage_ids"])
         self.quoting_queue_stage_id: str = data["quoting_queue_stage_id"]
+        self.quote_sent_stage_id: str = data.get("quote_sent_stage_id", "51423832")
         self.required: list[str] = list(data["required_for_quote"])
         self.contact: dict[str, Any] = data["contact_properties"]
         self.control: dict[str, Any] = data["control_properties"]

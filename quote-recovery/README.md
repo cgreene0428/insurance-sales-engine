@@ -6,6 +6,7 @@ A closed loop for flood quote requests that are missing information:
 2. **Summarize.** Write the existing `missing_information`, `missing_information_summary`, `missing_info_owner` and `blocked_reason` properties. The summary comes from fixed phrases, never from AI, so it cannot contain internal notes or PII.
 3. **Release to SMS.** This happens only after research is committed and verified, and only when every consent gate passes. The release is one final write (`sms_info_request_id`, `sms_info_request_status=released`). The existing HubSpot workflow **FIG | Aircall SMS | Missing Quote Information (1949835438)** sends the message from +1 866-694-1514.
 4. **Inbound reply.** The Aircall `message.received` webhook is authenticated and deduplicated, then queued. A worker then:
+   - recognizes a reply to the quote-sent text and only creates a task for the deal owner (no AI, no deal edits)
    - applies STOP first: removes the customer from all future SMS (`sms_receiving_allowed`=false plus a permanent block in the service), suppresses their open requests, and adds an "SMS OPT-OUT" note to the contact record
    - matches the reply to exactly one open request
    - locks the deal and pauses reminders
@@ -33,6 +34,7 @@ research-sweep (cron) ──▶ queue ──▶ ResearchService ──▶ Outbou
 | Property mapping configuration | `config/property_mapping.json` (verified against portal 4691183) |
 | Validation and deal routing | `validation.py`, `routing.py`, `requirements.py` |
 | Consent and opt-out handling | `consent.py` |
+| Quote-sent heads-up text | `quote_notice.py` |
 | Deduplication and processing queue | `store.py` (event dedupe, jobs, leases, per-deal locks), `worker.py` |
 | Research before asking | `research.py` |
 | Outbound release + correlation | `outbound.py` |
@@ -86,7 +88,12 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
 6. **Aircall webhook.** Create it with URL `https://<host>/webhooks/aircall/<AIRCALL_WEBHOOK_PATH_SECRET>` and events `message.received` and `message.sent`. Copy its token into `AIRCALL_WEBHOOK_TOKEN`. Run `cli aircall-check` to confirm the 866 number is visible to the API.
 7. **Schedule jobs.** Run `python -m quote_recovery.cli research-sweep` every 30–60 minutes; the worker drains the queue. Run `python -m quote_recovery.cli stage-watch` every 15 minutes. It cancels reminders for deals whose stage changed after the first text; keep it well under the reminder delay.
 8. **Sandbox test.** Set `QR_MODE=sandbox` with an internal test deal and contact (your own phone and consent) in the allowlists. Send synthetic texts to the 866 number. Review the output of `cli exceptions` and the audit table.
-9. **(approval)** Turn on workflow 1949835438, then set `QR_MODE=live` and `QR_LIVE_MODE_APPROVED=true`.
+9. **Quote-sent text (approval needed).** Create deal property `quote_sent_sms_status` (dropdown: `released`, `not_eligible_for_sms`). Then build a new deal workflow, for example by cloning 1949835438:
+   - Trigger: `quote_sent_sms_status` is `released` AND pipeline is New Business AND deal stage is Quote Sent. Re-enrollment off. Do not enroll existing records.
+   - Action: Aircall "send SMS" from +1 866-694-1514 to the deal's contact, with message #8 in `docs/SMS_MESSAGES_FOR_REVIEW.md` and the contact first-name token (fallback "there").
+   - Execution window 8:00 AM to 8:00 PM Eastern as a backstop. No delay, no reminder.
+   - Schedule `python -m quote_recovery.cli quote-sent-sweep` every 15 minutes. It queues deals that entered Quote Sent in the last 24 hours; the worker runs the consent and send-window checks and sets the property.
+10. **(approval)** Turn on workflow 1949835438, then set `QR_MODE=live` and `QR_LIVE_MODE_APPROVED=true`.
    - **Going forward only:** set `QR_GO_LIVE_CUTOFF` to the go-live moment. Live mode refuses to start without it. Deals **and** insured contacts created before that moment are never researched for SMS or texted, and the research sweep only searches deals created after it.
    - When HubSpot asks whether to enroll existing records that already meet the trigger, choose **No**. None should match, because only this service sets the trigger property.
 

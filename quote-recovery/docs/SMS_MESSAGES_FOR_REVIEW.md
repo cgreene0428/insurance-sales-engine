@@ -98,6 +98,20 @@ There is no re-subscribe by text. Texting again needs new written consent, and s
 
 Carriers require toll-free numbers to confirm opt-outs. If Aircall does not already auto-reply to STOP on the 866 line, check with Aircall before going live; that confirmation would come from Aircall, not from this service.
 
+## 8. Quote sent heads-up - DRAFT, needs your approval
+*Sent by:* a NEW HubSpot workflow (see README, "Quote-sent text"), once per deal, when a New Business deal moves to **Quote Sent**.
+*Rules:* only with verified form consent and no opt-out; only while the deal is still in Quote Sent; only if it entered Quote Sent in the last 24 hours; 8am-8pm Eastern and 8am-8pm at the property address, otherwise it waits for the next morning. There is no reminder and no automated reply. If the customer texts back, the deal owner gets a task and answers in Aircall.
+
+```
+Hi [First name], this is Chris with The Flood Insurance Guru. Just wanted to let you know we just sent over your flood insurance proposal, so it should be in your email. Sometimes it can hit your spam folder, so I wanted to give you a heads up. Reply STOP to opt out.
+```
+
+| Example | Characters | Segments | Rendered |
+|---|---|---|---|
+| 6-letter name | 261 | 2 | Hi Robert, this is Chris with The Flood Insurance Guru. Just wanted to let you know we just sent over your flood insurance proposal, so it should be in your email. Sometimes it can hit your spam folder, so I wanted to give you a heads up. Reply STOP to opt out. |
+
+Notes: "flood insurance queue" in the request was read as The Flood Insurance Guru. It always says Chris, whoever owns the deal. A quote sent after 8pm gets its text the next morning, so "just sent" can be about 12 hours old.
+
 ## Wording the service uses for each missing item
 
 | Missing field | Words in the text |

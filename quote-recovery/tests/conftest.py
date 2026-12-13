@@ -57,6 +57,7 @@ class Env:
         self.app.hs.contact_allow = set(self.fake.contacts)
         # Fixed clock inside the send window (Wed 2026-12-02, noon Eastern) unless a test overrides it.
         self.app.outbound.now = lambda: self.clock
+        self.app.notice.now = lambda: self.clock
 
     def allow_all(self):
         self.app.hs.deal_allow = set(self.fake.deals)

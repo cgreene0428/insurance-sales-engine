@@ -108,6 +108,15 @@ CREATE TABLE IF NOT EXISTS customer_unknown_fields (
     created_at REAL NOT NULL,
     PRIMARY KEY (deal_id, field)
 );
+CREATE TABLE IF NOT EXISTS notices (
+    id TEXT PRIMARY KEY,
+    deal_id TEXT NOT NULL,
+    contact_id TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    released_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notice_phone ON notices(phone, released_at);
 CREATE TABLE IF NOT EXISTS once_keys (
     key TEXT PRIMARY KEY,
     created_at REAL NOT NULL
@@ -310,6 +319,19 @@ class Store:
         with self._tx() as c:
             c.execute("UPDATE correlations SET status=? WHERE phone=? AND status IN ('open','replied','stage_changed')", (status, phone))
         return rows
+
+    # ------------------------------------------------------------------ notices (one-way texts)
+    def add_notice(self, *, deal_id: str, contact_id: str, phone: str, kind: str) -> str:
+        nid = "ntc_" + uuid.uuid4().hex
+        with self._tx() as c:
+            c.execute("INSERT INTO notices(id, deal_id, contact_id, phone, kind, released_at) VALUES (?,?,?,?,?,?)",
+                      (nid, deal_id, contact_id, phone, kind, time.time()))
+        return nid
+
+    def recent_notices_for_phone(self, phone: str, window_days: int) -> list[dict[str, Any]]:
+        since = time.time() - window_days * 86400
+        return [dict(r) for r in self._q("SELECT * FROM notices WHERE phone=? AND released_at>=? "
+                                         "ORDER BY released_at DESC", (phone, since))]
 
     def attach_outbound_message(self, phone: str, provider_message_id: str, within_seconds: int = 3600) -> str | None:
         since = time.time() - within_seconds

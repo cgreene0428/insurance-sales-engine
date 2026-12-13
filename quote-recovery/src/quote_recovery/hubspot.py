@@ -251,6 +251,12 @@ class FakeHubSpot:
                 return str(v) != str(f["value"])
             if op == "HAS_PROPERTY":
                 return v not in (None, "")
+            if op == "NOT_HAS_PROPERTY":
+                return v in (None, "")
+            if op == "GTE":
+                from .config import cutoff_epoch
+                got = cutoff_epoch(v)
+                return got is not None and got * 1000 >= float(f["value"])
             return False
 
         out = []
