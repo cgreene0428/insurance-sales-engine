@@ -72,7 +72,7 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
    Mount `/data` for `QR_DATABASE_PATH`. With more than one worker host, move `store.py` to Postgres. Every method is a short transaction, so only the driver changes.
 2. **Secrets.** Load every value in `.env.example` from the platform's secrets manager. Never commit `.env`.
 3. **HubSpot private app.** Create it with scopes `crm.objects.deals.read/write`, `crm.objects.contacts.read/write`, `crm.schemas.deals.read`, `crm.schemas.contacts.read`, and optionally `crm.objects.communications.read`. Run `python -m quote_recovery.cli check-schema`. Only the two proposed properties should be reported.
-4. **(approval)** Create the two gate properties: `python scripts/create_proposed_properties.py --confirm`.
+4. **Done 2026-12-13 (owner approved).** The two gate properties exist on deals in the "Custom information" group: `sms_info_request_id` (text) and `sms_info_request_status` (dropdown with the six values in `config/property_mapping.json`). The script skips properties that already exist.
 5. **(approval)** Edit workflow 1949835438, but leave it **off**:
    - Enrollment: deal property `sms_info_request_status` is `Released to SMS workflow`. Turn on re-enrollment when `sms_info_request_id` changes.
    - Suppression and unenrollment: unenroll when `sms_info_request_status` is anything other than `released`.
