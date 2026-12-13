@@ -363,3 +363,21 @@ def test_go_live_cutoff_excludes_existing_deals_and_contacts(make_env):
     env.add_deal("new", contact_id="c_new", phone="+15045550122", createdate="2026-12-21T10:00:00Z",
                  contact_props={"createdate": "2026-12-21T09:59:00Z"})
     assert env.research("new")["release"]["released"] is True
+
+
+def test_any_reply_stops_the_reminder(make_env):
+    # Reminder rule (owner, 2026-12-13): the workflow reminder only goes out while the
+    # status is still 'released', i.e. the customer has not replied with the information.
+    for body, script in [
+        ("1985", {"intent": "provide_information", "extracted_fields": [
+            {"field": "year_built", "value": "1985", "evidence": "1985", "certain": True}],
+            "unknown_fields": [], "customer_questions": []}),
+        ("Is flood insurance required for my loan?", {"intent": "question", "extracted_fields": [],
+            "unknown_fields": [], "customer_questions": ["Is flood insurance required for my loan?"]}),
+    ]:
+        env = make_env({body: script})
+        env.add_deal()
+        released(env)
+        assert env.deal()["sms_info_request_status"] == "released"
+        env.inbound(body)
+        assert env.deal()["sms_info_request_status"] != "released"

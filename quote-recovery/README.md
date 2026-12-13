@@ -78,7 +78,7 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
    - Suppression and unenrollment: unenroll when `sms_info_request_status` is anything other than `released`.
    - Branch on the associated contact: `sms_receiving_allowed` = Yes. This is a second check; this service has already verified consent.
    - Action: Aircall SMS from +1 866-694-1514, with the existing message and the `[Missing Info Summary]` deal token.
-   - Every reminder or delay step re-checks `sms_info_request_status = released` before sending.
+   - Reminder (owner rule): goes out only if the customer has not replied with the information. Build it as delay, then an if/then branch "SMS info request status is Released to SMS workflow", then send. Any matched reply changes the status away from released, so customers who answered are skipped. Also turn on unenrollment when the status changes.
 6. **Aircall webhook.** Create it with URL `https://<host>/webhooks/aircall/<AIRCALL_WEBHOOK_PATH_SECRET>` and events `message.received` and `message.sent`. Copy its token into `AIRCALL_WEBHOOK_TOKEN`. Run `cli aircall-check` to confirm the 866 number is visible to the API.
 7. **Schedule research.** Run `python -m quote_recovery.cli research-sweep` every 30–60 minutes. The worker drains the queue.
 8. **Sandbox test.** Set `QR_MODE=sandbox` with an internal test deal and contact (your own phone and consent) in the allowlists. Send synthetic texts to the 866 number. Review the output of `cli exceptions` and the audit table.

@@ -20,7 +20,11 @@ Hi [First name], it's The Flood Insurance Guru about your flood quote. To finish
 | 2 items | 179 | 2 | Hi Robert, it's The Flood Insurance Guru about your flood quote. To finish it we need the year it was built and the square footage. Just reply to this text. Reply STOP to opt out. |
 | 4 items | 261 | 2 | Hi Robert, it's The Flood Insurance Guru about your flood quote. To finish it we need the year it was built, the square footage, the foundation type (slab, crawl space, basement or piers) and the number of floors. Just reply to this text. Reply STOP to opt out. |
 
-## 2. Reminder (one only, 2 days after #1 with no reply)
+## 2. Reminder - RULE APPROVED (2026-12-13): only if the customer has not replied with the information
+
+Any reply the service matches to the request moves SMS info request status off "released" right away, so the reminder never goes to a customer who has answered. Timing (2 days) and this wording are still to confirm.
+
+### Draft
 *Sent by:* Workflow delay step; re-checks status is still released
 
 ```
