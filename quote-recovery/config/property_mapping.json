@@ -123,7 +123,7 @@
         "yes",
         "no"
       ],
-      "_note": "Consent from an answered inbound call on 205-451-4294 (owner rule 2026-12-13). Covers the quote texts only; sms_receiving_allowed (website checkbox, includes marketing) is never set to true from a call. Set only by the quote recovery service."
+      "_note": "Verbal SMS consent asked for on a call (owner rule 2026-12-13): set to yes by the agent in HubSpot, or by the service when the agent tags the call 'Texts OK' in Aircall; 'No texts' sets no. An answered call alone is NOT consent. Covers the quote texts only; sms_receiving_allowed (website checkbox, includes marketing) is never set to true from a call."
     }
   },
   "non_insured_roles": [

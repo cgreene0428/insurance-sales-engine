@@ -29,7 +29,7 @@ def test_no_consent_means_no_text(make_env):
     env = make_env()
     quoted(env, consent=False)
     r = env.app.notice.release("d1")
-    assert r["released"] is False and "no answered call-in" in r["reason"]
+    assert r["released"] is False and "no verbal consent recorded" in r["reason"]
     assert env.deal()["quote_sent_sms_status"] == "not_eligible_for_sms"
     assert env.fake.tasks == []  # quote was emailed; no call task
 

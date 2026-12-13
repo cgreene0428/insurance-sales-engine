@@ -94,18 +94,36 @@ def _common_blocks(store: Any, settings: Settings, mapping: Mapping, phone: str,
 
 
 def _call_in_consent(store: Any, settings: Settings, mapping: Mapping, contact_id: str, phone: str,
-                     p: dict[str, Any], no: Any) -> "ConsentResult":
+                     p: dict[str, Any], hist: dict[str, Any], no: Any) -> "ConsentResult":
+    """Verbal consent asked for on a call: call_in_sms_consent = yes (set by an agent in HubSpot, or by
+    the service from a "Texts OK" call tag). An answered call on its own is never consent."""
     if not settings.call_in_consent_enabled:
-        return no("call-in consent disabled", phone)
+        return no("verbal call consent disabled", phone)
     prop = mapping.contact.get("call_in_consent", {}).get("name", "call_in_sms_consent")
-    if p.get(prop) == "no":
+    value = p.get(prop)
+    if value == "no":
         return no("customer said no to texts on a call", phone)
-    call = store.latest_call_in(phone)
-    if not call:
-        return no("no answered call-in from this number", phone)
-    if settings.go_live_cutoff and call["started_at"] < (cutoff_epoch(settings.go_live_cutoff) or 0):
-        return no("call-in was before go-live cutoff", phone)
-    return ConsentResult(True, f"answered call-in (Aircall call {call['call_id']})", phone, contact_id)
+    if value != "yes":
+        tagged = store.latest_call_in(phone)
+        if not tagged:
+            return no("no verbal consent recorded from a call", phone)
+        return ConsentResult(True, f"verbal consent, call tagged {settings.yes_text_tag} "
+                                   f"(Aircall call {tagged['call_id']})", phone, contact_id)
+    entries = hist.get(prop) or []
+    if not entries:
+        return no("verbal consent has no history", phone)
+    latest = max(entries, key=lambda h: _ts(h.get("timestamp")) or 0)
+    at = _ts(latest.get("timestamp"))
+    if latest.get("value") != "yes" or at is None:
+        return no("latest verbal consent entry is not yes", phone)
+    if settings.go_live_cutoff and at < (cutoff_epoch(settings.go_live_cutoff) or 0):
+        return no("verbal consent recorded before go-live cutoff", phone)
+    # Consent belongs to the number it was given for: refuse if the phone changed afterwards.
+    for h in hist.get(mapping.contact["recipient_phone"]) or []:
+        t = _ts(h.get("timestamp"))
+        if t is not None and t > at + settings.consent_phone_match_window_seconds:
+            return no("recipient phone changed after verbal consent", phone)
+    return ConsentResult(True, "verbal consent recorded on the contact", phone, contact_id)
 
 
 def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping, contact_id: str) -> ConsentResult:
@@ -114,7 +132,8 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
     opt_props = [s["property"] for s in cp["opt_out_signals"]]
     props = [consent_prop, phone_prop, cp["role"], "createdate", *cp.get("alternate_phones", []), *opt_props,
              cp.get("call_in_consent", {}).get("name", "call_in_sms_consent")]
-    c = hs.get_contact(contact_id, props, history=[consent_prop, phone_prop])
+    c = hs.get_contact(contact_id, props, history=[consent_prop, phone_prop,
+                                                   cp.get("call_in_consent", {}).get("name", "call_in_sms_consent")])
     p = c.get("properties", {})
     hist = c.get("propertiesWithHistory", {}) or {}
 
@@ -133,16 +152,16 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
         if p.get(consent_prop) == cp["consent_true_value"] else no("no website SMS consent", phone)
     if form.ok:
         return form
-    # Owner rule 2026-12-13: an answered call-in from this exact number is consent for the quote
-    # texts, unless the customer said no. Used only when the website consent does not verify.
-    call = _call_in_consent(store, settings, mapping, contact_id, phone, p, no)
+    # Owner rule 2026-12-13: consent the agent asked for and recorded on a call also counts for the
+    # quote texts. Used only when the website consent does not verify.
+    call = _call_in_consent(store, settings, mapping, contact_id, phone, p, hist, no)
     if not call.ok:
         return no(f"{form.reason}; {call.reason}", phone)
     prop = cp.get("call_in_consent", {}).get("name", "call_in_sms_consent")
-    if not p.get(prop):  # contact was created after the call: record it now
+    if not p.get(prop):  # contact was created after the tagged call: record it on the contact now
         from .call_in import record_yes
         rec = store.latest_call_in(phone)
-        record_yes(hs, store, mapping, phone, rec["call_id"], rec["started_at"], settings.call_in_numbers[0])
+        record_yes(hs, store, settings, mapping, phone, rec["call_id"], rec["started_at"])
     return call
 
 
