@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from .aircall import AircallMessage
+from .aircall import AircallCall, AircallMessage
 from .hubspot import PermanentError, RetryableError
 from .logging_utils import get_logger
 from .processor import handle_safely
@@ -22,6 +22,9 @@ def run_job(app: App, job: dict[str, Any]) -> Any:
         return app.research.run(str(payload["deal_id"]))
     if kind == "release":  # held for the send window
         return app.outbound.release_deferred(str(payload["deal_id"]), payload["run_id"], payload["fields"])
+    if kind == "aircall_call":  # call-in consent / "No texts" tag
+        from .call_in import handle_call
+        return handle_call(app.hs, app.store, app.settings, app.mapping, AircallCall(**payload["call"]))
     if kind == "quote_notice":  # quote-sent heads-up text
         return app.notice.release(str(payload["deal_id"]))
     raise PermanentError(f"unknown job kind {kind}")

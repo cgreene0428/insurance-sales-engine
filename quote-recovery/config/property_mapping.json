@@ -114,7 +114,17 @@
     "approved_consent_labels": [
       "Text me about my quote. I consent to receive SMS notifications, alerts and occasional marketing communication from The Flood Insurance Guru. Message frequency varies. Message and data rates may apply. Reply STOP to unsubscribe at any time."
     ],
-    "approved_consent_labels_note": "Verified 2026-12-13 from sms_receiving_allowed history on live contacts: consent is captured by a FORM-sourced checkbox with this exact label. sourceId is per submission, not per form, so it cannot identify the approved form."
+    "approved_consent_labels_note": "Verified 2026-12-13 from sms_receiving_allowed history on live contacts: consent is captured by a FORM-sourced checkbox with this exact label. sourceId is per submission, not per form, so it cannot identify the approved form.",
+    "call_in_consent": {
+      "name": "call_in_sms_consent",
+      "type": "enumeration",
+      "proposed_new": true,
+      "values": [
+        "yes",
+        "no"
+      ],
+      "_note": "Consent from an answered inbound call on 205-451-4294 (owner rule 2026-12-13). Covers the quote texts only; sms_receiving_allowed (website checkbox, includes marketing) is never set to true from a call. Set only by the quote recovery service."
+    }
   },
   "non_insured_roles": [
     "Realtor",

@@ -90,6 +90,9 @@ class Settings:
     send_window_end_hour: int = 20
     reminder_delay_hours: float = 48
     quote_notice_enabled: bool = True
+    call_in_consent_enabled: bool = True
+    call_in_numbers: tuple[str, ...] = ("+12054514294",)
+    no_text_tag: str = "No texts"
     quote_notice_max_age_hours: float = 24
     notice_reply_window_days: int = 14
     quoting_agent_trigger_url: str | None = None
@@ -138,6 +141,10 @@ class Settings:
             lock_ttl_seconds=int(os.environ.get("QR_LOCK_TTL_SECONDS", "300")),
             reminder_delay_hours=float(os.environ.get("QR_REMINDER_DELAY_HOURS", "48")),
             quote_notice_enabled=os.environ.get("QR_QUOTE_NOTICE_ENABLED", "true").lower() == "true",
+            call_in_consent_enabled=os.environ.get("QR_CALL_IN_CONSENT_ENABLED", "true").lower() == "true",
+            call_in_numbers=tuple(n.strip() for n in os.environ.get("QR_CALL_IN_NUMBERS", "+12054514294").split(",")
+                                  if n.strip()),
+            no_text_tag=os.environ.get("QR_NO_TEXT_TAG", "No texts"),
             quote_notice_max_age_hours=float(os.environ.get("QR_QUOTE_NOTICE_MAX_AGE_HOURS", "24")),
             notice_reply_window_days=int(os.environ.get("QR_NOTICE_REPLY_WINDOW_DAYS", "14")),
             quoting_agent_trigger_url=os.environ.get("QR_QUOTING_AGENT_TRIGGER_URL") or None,

@@ -117,6 +117,12 @@ CREATE TABLE IF NOT EXISTS notices (
     released_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS notice_phone ON notices(phone, released_at);
+CREATE TABLE IF NOT EXISTS call_ins (
+    call_id TEXT PRIMARY KEY,
+    phone TEXT NOT NULL,
+    started_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS call_in_phone ON call_ins(phone);
 CREATE TABLE IF NOT EXISTS once_keys (
     key TEXT PRIMARY KEY,
     created_at REAL NOT NULL
@@ -319,6 +325,16 @@ class Store:
         with self._tx() as c:
             c.execute("UPDATE correlations SET status=? WHERE phone=? AND status IN ('open','replied','stage_changed')", (status, phone))
         return rows
+
+    # ------------------------------------------------------------------ call-in consent
+    def record_call_in(self, call_id: str, phone: str, started_at: float) -> None:
+        with self._tx() as c:
+            c.execute("INSERT OR IGNORE INTO call_ins(call_id, phone, started_at) VALUES (?,?,?)",
+                      (call_id, phone, started_at))
+
+    def latest_call_in(self, phone: str) -> dict[str, Any] | None:
+        rows = self._q("SELECT * FROM call_ins WHERE phone=? ORDER BY started_at DESC LIMIT 1", (phone,))
+        return dict(rows[0]) if rows else None
 
     # ------------------------------------------------------------------ notices (one-way texts)
     def add_notice(self, *, deal_id: str, contact_id: str, phone: str, kind: str) -> str:

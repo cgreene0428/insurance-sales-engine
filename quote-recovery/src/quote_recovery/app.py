@@ -1,4 +1,4 @@
-"""HTTPS webhook endpoint for Aircall message events.
+"""HTTPS webhook endpoint for Aircall message and call events.
 
 Deploy behind TLS (the platform's HTTPS load balancer). The handler only
 authenticates, deduplicates and enqueues; all processing happens in the
@@ -12,7 +12,7 @@ from dataclasses import asdict
 
 from fastapi import FastAPI, HTTPException, Request
 
-from .aircall import WebhookAuthError, WebhookPayloadError, parse_message, verify_token
+from .aircall import CALL_EVENTS, WebhookAuthError, WebhookPayloadError, parse_call, parse_message, verify_token
 from .logging_utils import get_logger
 from .wiring import App, build
 
@@ -42,6 +42,17 @@ def create_app(qr: App | None = None) -> FastAPI:
         except (json.JSONDecodeError, WebhookAuthError):
             log.warning("rejected Aircall webhook: authentication failed")
             raise HTTPException(status_code=401)
+        event = payload.get("event") or payload.get("event_name")
+        if event in CALL_EVENTS:
+            try:
+                call = parse_call(payload)
+            except WebhookPayloadError:
+                return {"ok": True, "ignored": "unparseable"}
+            key = f"{call.event}:{call.call_id}:{','.join(sorted(call.tags))}"
+            if not qr.store.record_inbound_event(key, call.event):
+                return {"ok": True, "duplicate": True}
+            qr.store.enqueue("aircall_call", {"call": asdict(call)})
+            return {"ok": True, "queued": True}
         try:
             msg = parse_message(payload)
         except WebhookPayloadError:

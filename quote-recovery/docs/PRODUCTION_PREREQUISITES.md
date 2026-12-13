@@ -96,3 +96,15 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 - A deal that has already moved past Quote Sent, or entered it more than 24 hours ago, is not texted. One text per deal, ever.
 - Replies within 14 days (`QR_NOTICE_REPLY_WINDOW_DAYS`) create a task for the deal owner. If the same number also has a deal waiting on missing information, the reply goes to the exception queue instead of guessing.
 - Turn it off with `QR_QUOTE_NOTICE_ENABLED=false`.
+
+## Call-in consent (added 2026-12-13)
+
+- **Owner rule:** a caller is treated as consenting to texts unless they say no on the call. In code: an **answered** inbound call on 205-451-4294 (`QR_CALL_IN_NUMBERS`) from the contact's own number, at or after the go-live cutoff, is consent for the two quote texts (missing information and quote sent).
+- **Saying no:** the agent tags the call **No texts** in Aircall (`QR_NO_TEXT_TAG`). The service then permanently blocks the number, sets `sms_receiving_allowed` to false and `call_in_sms_consent` to no, and adds an "SMS OPT-OUT" note to the contact, the same as a STOP text.
+- **What is recorded:** the call id, number and time in the service's store, plus `call_in_sms_consent` = yes and a "SMS CONSENT FROM CALL-IN" note on the contact. `sms_receiving_allowed` is never set to true from a call, because that checkbox wording includes marketing.
+- **Order of checks:** the website form consent is checked first. A call-in is used only when that does not verify. An explicit `sms_receiving_allowed` = false, any opt-out field, a STOP or a "No texts" tag always wins.
+- **Missed calls and voicemails do not count.** Calls on any other line (866, 205-624-0191) do not count.
+- **Transcripts:** checked 2026-12-13, Aircall refuses transcript requests on this plan ("Transcription access is unavailable for this Aircall company or plan"). Reading recordings for a spoken "no" needs either the Aircall AI Assist add-on or an outside speech-to-text service; both need your approval. Until then, the "No texts" tag is how a spoken no gets recorded.
+- **Needs approval:** contact property `call_in_sms_consent` (dropdown `yes`, `no`), the Aircall "No texts" tag, and `call.ended` / `call.tagged` on the Aircall webhook.
+- **Compliance:** spoken or implied consent is weaker than the signed web form, and toll-free verification expects a documented opt-in method. Worth confirming with a compliance advisor that call-in consent covers these informational texts.
+- Turn it off with `QR_CALL_IN_CONSENT_ENABLED=false`.

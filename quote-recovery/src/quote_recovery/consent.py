@@ -74,11 +74,46 @@ def _norm_label(s: Any) -> str:
     return " ".join(str(s or "").split()).casefold()
 
 
+def _common_blocks(store: Any, settings: Settings, mapping: Mapping, phone: str, p: dict[str, Any]) -> str:
+    cp = mapping.contact
+    if p.get(cp["role"]) in mapping.non_insured_roles:
+        return f"contact role '{p.get(cp['role'])}' is not the insured"
+    if settings.go_live_cutoff:
+        created = cutoff_epoch(p.get("createdate"))
+        if created is None or created < cutoff_epoch(settings.go_live_cutoff):
+            return "contact created before go-live cutoff"
+    if store.is_suppressed(phone):
+        return "phone is on the suppression list"
+    for sig in cp["opt_out_signals"]:
+        v = p.get(sig["property"])
+        if sig["rule"] == "has_value" and v not in (None, ""):
+            return f"opt-out recorded in {sig['property']}"
+        if sig["rule"] == "equals" and v == sig["value"]:
+            return f"opt-out recorded in {sig['property']}"
+    return ""
+
+
+def _call_in_consent(store: Any, settings: Settings, mapping: Mapping, contact_id: str, phone: str,
+                     p: dict[str, Any], no: Any) -> "ConsentResult":
+    if not settings.call_in_consent_enabled:
+        return no("call-in consent disabled", phone)
+    prop = mapping.contact.get("call_in_consent", {}).get("name", "call_in_sms_consent")
+    if p.get(prop) == "no":
+        return no("customer said no to texts on a call", phone)
+    call = store.latest_call_in(phone)
+    if not call:
+        return no("no answered call-in from this number", phone)
+    if settings.go_live_cutoff and call["started_at"] < (cutoff_epoch(settings.go_live_cutoff) or 0):
+        return no("call-in was before go-live cutoff", phone)
+    return ConsentResult(True, f"answered call-in (Aircall call {call['call_id']})", phone, contact_id)
+
+
 def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping, contact_id: str) -> ConsentResult:
     cp = mapping.contact
     consent_prop, phone_prop = cp["consent"], cp["recipient_phone"]
     opt_props = [s["property"] for s in cp["opt_out_signals"]]
-    props = [consent_prop, phone_prop, cp["role"], "createdate", *cp.get("alternate_phones", []), *opt_props]
+    props = [consent_prop, phone_prop, cp["role"], "createdate", *cp.get("alternate_phones", []), *opt_props,
+             cp.get("call_in_consent", {}).get("name", "call_in_sms_consent")]
     c = hs.get_contact(contact_id, props, history=[consent_prop, phone_prop])
     p = c.get("properties", {})
     hist = c.get("propertiesWithHistory", {}) or {}
@@ -87,25 +122,34 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
         return ConsentResult(False, reason, phone, contact_id)
 
     phone = normalize_phone(p.get(phone_prop))
-    if p.get(consent_prop) != cp["consent_true_value"]:
-        return no("sms_receiving_allowed is not affirmatively true", phone)
     if not phone:
         return no("no valid recipient phone")
-    if p.get(cp["role"]) in mapping.non_insured_roles:
-        return no(f"contact role '{p.get(cp['role'])}' is not the insured", phone)
-    if settings.go_live_cutoff:
-        created = cutoff_epoch(p.get("createdate"))
-        if created is None or created < cutoff_epoch(settings.go_live_cutoff):
-            return no("contact created before go-live cutoff", phone)
-    if store.is_suppressed(phone):
-        return no("phone is on the suppression list", phone)
-    for sig in cp["opt_out_signals"]:
-        v = p.get(sig["property"])
-        if sig["rule"] == "has_value" and v not in (None, ""):
-            return no(f"opt-out recorded in {sig['property']}", phone)
-        if sig["rule"] == "equals" and v == sig["value"]:
-            return no(f"opt-out recorded in {sig['property']}", phone)
+    if p.get(consent_prop) == "false":  # form unchecked, STOP, or "No texts" on a call
+        return no("sms_receiving_allowed is explicitly false", phone)
+    blocked = _common_blocks(store, settings, mapping, phone, p)
+    if blocked:
+        return no(blocked, phone)
+    form = _form_consent(settings, mapping, contact_id, phone, p, hist, no) \
+        if p.get(consent_prop) == cp["consent_true_value"] else no("no website SMS consent", phone)
+    if form.ok:
+        return form
+    # Owner rule 2026-12-13: an answered call-in from this exact number is consent for the quote
+    # texts, unless the customer said no. Used only when the website consent does not verify.
+    call = _call_in_consent(store, settings, mapping, contact_id, phone, p, no)
+    if not call.ok:
+        return no(f"{form.reason}; {call.reason}", phone)
+    prop = cp.get("call_in_consent", {}).get("name", "call_in_sms_consent")
+    if not p.get(prop):  # contact was created after the call: record it now
+        from .call_in import record_yes
+        rec = store.latest_call_in(phone)
+        record_yes(hs, store, mapping, phone, rec["call_id"], rec["started_at"], settings.call_in_numbers[0])
+    return call
 
+
+def _form_consent(settings: Settings, mapping: Mapping, contact_id: str, phone: str, p: dict[str, Any],
+                  hist: dict[str, Any], no: Any) -> ConsentResult:
+    cp = mapping.contact
+    consent_prop, phone_prop = cp["consent"], cp["recipient_phone"]
     # Evidence: the latest consent value must come from an approved form submission...
     consent_hist = hist.get(consent_prop) or []
     if not consent_hist:
@@ -142,23 +186,33 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
     return ConsentResult(True, "verified form consent", phone, contact_id)
 
 
+CALL_NO_REASON = "said no on call"
+
+
 def optout_note_body(phone: str, message_id: str | None, reason: str, now: datetime | None = None) -> str:
     """Contact-record note for an SMS opt-out. No message text, only the last 4 digits."""
     now = now or datetime.now(timezone.utc)
     et = now.astimezone(ZoneInfo("America/New_York")).strftime("%b %d, %Y %I:%M %p ET")
-    how = "replied STOP (or another opt-out keyword)" if reason == "customer revoked" else "asked not to be texted"
     last4 = (phone or "")[-4:] or "????"
+    if reason == CALL_NO_REASON:
+        said = (f"<p>On {et} a call from the number ending {last4} was tagged \"No texts\" in Aircall: "
+                "the customer said on the phone that they do not want text messages.</p>")
+        ref = "Aircall call id"
+    else:
+        how = "replied STOP (or another opt-out keyword)" if reason == "customer revoked" else "asked not to be texted"
+        said = (f"<p>On {et} the customer {how} by text from the number ending {last4} "
+                "to our line +1 866-694-1514.</p>")
+        ref = "Aircall message id"
     lines = [
         "<p><strong>SMS OPT-OUT</strong></p>",
-        f"<p>On {et} the customer {how} by text from the number ending {last4} "
-        "to our line +1 866-694-1514.</p>",
+        said,
         "<p>They have been removed from all future SMS campaigns: SMS consent "
         "(sms_receiving_allowed) was set to false and the number is permanently blocked "
         "in the quote recovery service.</p>",
         "<p>Do not text this contact again unless they give new written consent.</p>",
     ]
     if message_id:
-        lines.append(f"<p>Aircall message id: {message_id}</p>")
+        lines.append(f"<p>{ref}: {message_id}</p>")
     return "".join(lines)
 
 

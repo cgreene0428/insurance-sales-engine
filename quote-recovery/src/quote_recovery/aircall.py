@@ -39,6 +39,7 @@ PAYLOAD_PATHS = {
 }
 
 INBOUND_EVENTS = {"message.received"}
+CALL_EVENTS = {"call.ended", "call.tagged"}
 OUTBOUND_EVENTS = {"message.sent"}
 
 
@@ -59,6 +60,35 @@ class AircallMessage:
     our_number: str | None
     body: str
     created_at: Any
+
+
+@dataclass
+class AircallCall:
+    """The parts of an Aircall Call object the call-in consent rule needs. Field names match
+    the Call objects returned by GET /v1/calls (checked 2026-12-13): id, direction,
+    answered_at, started_at, raw_digits, number.digits, tags[].name."""
+    event: str
+    call_id: str
+    direction: str
+    external_number: str | None
+    our_number: str | None
+    answered: bool
+    started_at: Any
+    tags: list[str]
+
+
+def parse_call(payload: dict[str, Any]) -> AircallCall:
+    event = _get(payload, ["event"]) or _get(payload, ["event_name"])
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    cid = data.get("id")
+    if not isinstance(event, str) or cid in (None, ""):
+        raise WebhookPayloadError("missing event or call id")
+    tags = [str(t.get("name") if isinstance(t, dict) else t) for t in (data.get("tags") or [])]
+    return AircallCall(
+        event=event, call_id=str(cid), direction=str(data.get("direction") or "").lower(),
+        external_number=normalize_phone(data.get("raw_digits")),
+        our_number=normalize_phone(_get(data, ["number", "digits"]) or _get(data, ["number", "e164_digits"])),
+        answered=data.get("answered_at") not in (None, "", 0), started_at=data.get("started_at"), tags=tags)
 
 
 class WebhookAuthError(Exception):

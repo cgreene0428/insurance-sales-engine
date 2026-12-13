@@ -235,10 +235,10 @@ def test_12b_consent_from_unapproved_form_or_other_phone(make_env):
     from conftest import consent_history
     env = make_env()
     env.add_deal(history=consent_history("+15045550101", label="Sign me up for the newsletter"))
-    assert env.research()["release"]["reason"] == "consent captured by a form that is not approved"
+    assert env.research()["release"]["reason"].startswith("consent captured by a form that is not approved")
     env2 = make_env()
     env2.add_deal(history=consent_history("+15045559999"))
-    assert env2.research()["release"]["reason"] == "consented phone does not match the recipient phone"
+    assert env2.research()["release"]["reason"].startswith("consented phone does not match the recipient phone")
 
 
 def test_12c_realtor_contact_is_not_texted(make_env):
