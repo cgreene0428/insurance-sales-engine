@@ -2,7 +2,14 @@
 
 **Why Render:** you run it from a website. There are no servers to maintain, HTTPS is automatic, secrets go in a dashboard form, and it deploys from your GitHub repo. The whole service is one Render "web service" with a small persistent disk. The webhook, the job worker and the scheduled sweeps all run in that one process (`python -m quote_recovery.serve`), so no separate cron jobs are needed.
 
-**Cost:** the Starter instance plus a 1 GB disk, roughly $7–8 a month. Check render.com/pricing for current prices. The free tier will not work: it sleeps when idle and has no disk.
+**Cost (render.com/pricing, checked 2026-12-13):** about **$7.25 a month**.
+
+- Hobby workspace: $0.
+- The $7/month instance (0.5 CPU, 512 MB): plenty for about 200 leads a month.
+- 1 GB disk at $0.25 per GB per month.
+- Bandwidth: 5 GB a month is included, far more than this uses.
+
+The free instance will not work: it sleeps when idle and has no disk. If the blueprint rejects the plan name `starter`, pick the $7 instance in the dashboard.
 
 **What it does on its own once running:**
 
