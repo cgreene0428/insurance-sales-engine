@@ -24,7 +24,9 @@ Hi [First name], it's The Flood Insurance Guru about your flood quote. To finish
 
 Sent only if **both** are true at send time:
 - the customer has not replied with the information. Any matched reply moves SMS info request status off "released" immediately.
-- the deal is still in the same stage as when the first text went out. The service checks every 15 minutes, and the workflow branch also requires a monitored stage. ### Approved wording
+- the deal is still in the same stage as when the first text went out. The service checks every 15 minutes, and the workflow branch also requires a monitored stage.
+
+### Approved wording (2-day delay)
 *Sent by:* Workflow delay step; re-checks status is still released
 
 ```
