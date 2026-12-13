@@ -69,11 +69,7 @@ python scripts/dry_run_demo.py           # synthetic records, dry-run, nothing s
 
 Do these in order. Steps marked **(approval)** need your explicit go-ahead.
 
-1. **Host.** Any container platform with HTTPS ingress and a persistent volume (Fly.io, Render, Cloud Run with a mounted volume, ECS with EFS). Build the `Dockerfile` and run two processes from the same image:
-   - web: `uvicorn quote_recovery.app:get_app --factory --host 0.0.0.0 --port 8080`
-   - worker: `python -m quote_recovery.worker`
-
-   Mount `/data` for `QR_DATABASE_PATH`. With more than one worker host, move `store.py` to Postgres. Every method is a short transaction, so only the driver changes.
+1. **Host.** Recommended: Render, using `render.yaml` at the repo root. Step-by-step guide: `docs/HOSTING.md`. The image runs one process, `python -m quote_recovery.serve`: the webhook, the worker and the scheduled sweeps (steps 7 and 9). Mount `/data` for `QR_DATABASE_PATH`. Run one instance only; with more, move `store.py` to Postgres.
 2. **Secrets.** Load every value in `.env.example` from the platform's secrets manager. Never commit `.env`.
 3. **HubSpot private app.** Create it with scopes `crm.objects.deals.read/write`, `crm.objects.contacts.read/write`, `crm.schemas.deals.read`, `crm.schemas.contacts.read`, and optionally `crm.objects.communications.read`. Run `python -m quote_recovery.cli check-schema`. Only the two proposed properties should be reported.
 4. **Done 2026-12-13 (owner approved).** The two gate properties exist on deals in the "Custom information" group: `sms_info_request_id` (text) and `sms_info_request_status` (dropdown with the six values in `config/property_mapping.json`). The script skips properties that already exist.
@@ -88,7 +84,7 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
      - Also turn on unenrollment when the deal no longer meets the trigger.
    - **Send window (owner rule):** in the workflow settings, set execution to run only between **8:00 AM and 8:00 PM Eastern**, every day. That is a backstop. The service already holds each release until it is 8am-8pm Eastern **and** 8am-8pm at the property address, both now and at the 2-day reminder (`send_window.py`). The local zone comes from `purchasing_state` or the address. A state with two zones uses both, and with no usable state the service assumes any continental US zone, which works out to 11am-8pm Eastern.
 6. **Aircall webhook.** Create it with URL `https://<host>/webhooks/aircall/<AIRCALL_WEBHOOK_PATH_SECRET>` and events `message.received`, `message.sent`, `call.ended`, `call.tagged` (the Texts OK / No texts tags). Set `AIRCALL_API_ID` / `AIRCALL_API_TOKEN` so the service can read calls and recordings and tag calls. Copy its token into `AIRCALL_WEBHOOK_TOKEN`. Run `cli aircall-check` to confirm the 866 number is visible to the API.
-7. **Schedule jobs.** Run `python -m quote_recovery.cli research-sweep` every 30–60 minutes; the worker drains the queue. Run `python -m quote_recovery.cli stage-watch` every 15 minutes. It cancels reminders for deals whose stage changed after the first text; keep it well under the reminder delay.
+7. **Schedule jobs.** `serve` runs these itself. On a host without it, run `python -m quote_recovery.cli research-sweep` every 30–60 minutes; the worker drains the queue. Run `python -m quote_recovery.cli stage-watch` every 15 minutes. It cancels reminders for deals whose stage changed after the first text; keep it well under the reminder delay.
 8. **Sandbox test.** Set `QR_MODE=sandbox` with an internal test deal and contact (your own phone and consent) in the allowlists. Send synthetic texts to the 866 number. Review the output of `cli exceptions` and the audit table.
 9. **Quote-sent text.** Deal property `quote_sent_sms_status` (dropdown: `released`, `not_eligible_for_sms`) was created 2026-12-13. Message #8 wording approved 2026-12-13. Build a new deal workflow, for example by cloning 1949835438:
    - Trigger: `quote_sent_sms_status` is `released` AND pipeline is New Business AND deal stage is Quote Sent. Re-enrollment off. Do not enroll existing records.

@@ -1,0 +1,49 @@
+# Render Blueprint for the quote recovery service (see quote-recovery/docs/HOSTING.md).
+# Secrets are marked sync: false: Render asks for them in the dashboard; they are never stored here.
+services:
+  - type: web
+    name: fig-quote-recovery
+    runtime: docker
+    rootDir: quote-recovery
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    region: ohio
+    numInstances: 1
+    healthCheckPath: /healthz
+    autoDeploy: false
+    disk:
+      name: quote-recovery-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: QR_MODE
+        value: dry_run
+      - key: QR_LIVE_MODE_APPROVED
+        value: "false"
+      - key: QR_DATABASE_PATH
+        value: /data/quote_recovery.sqlite3
+      - key: QR_APPROVED_SMS_NUMBER
+        value: "+18666941514"
+      - key: QR_GO_LIVE_CUTOFF
+        sync: false
+      - key: QR_TEST_DEAL_ALLOWLIST
+        sync: false
+      - key: QR_TEST_CONTACT_ALLOWLIST
+        sync: false
+      - key: QR_REVIEW_TASK_OWNER_ID
+        sync: false
+      - key: HUBSPOT_ACCESS_TOKEN
+        sync: false
+      - key: AIRCALL_API_ID
+        sync: false
+      - key: AIRCALL_API_TOKEN
+        sync: false
+      - key: AIRCALL_WEBHOOK_TOKEN
+        sync: false
+      - key: AIRCALL_WEBHOOK_PATH_SECRET
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DEEPGRAM_API_KEY
+        sync: false

@@ -4,9 +4,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY config ./config
 COPY src ./src
-ENV PYTHONPATH=/app/src QR_MODE=dry_run
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+ENV PYTHONPATH=/app/src QR_MODE=dry_run QR_DATABASE_PATH=/data/quote_recovery.sqlite3
 RUN useradd -r -u 10001 qr && mkdir /data && chown qr /data
-USER qr
-# web:    uvicorn quote_recovery.app:get_app --factory --host 0.0.0.0 --port 8080
-# worker: python -m quote_recovery.worker
-CMD ["uvicorn", "quote_recovery.app:get_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
+# Starts as root only to hand the mounted disk to user qr, then runs as qr.
+ENTRYPOINT ["docker-entrypoint.sh"]
+# One process: webhook (port $PORT, default 8080) + job worker + scheduled sweeps.
+CMD ["python", "-m", "quote_recovery.serve"]
