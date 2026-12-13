@@ -90,7 +90,8 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 
 ## Quote-sent text (added 2026-12-13)
 
-- **Needs approval:** new deal property `quote_sent_sms_status` (dropdown, values `released` and `not_eligible_for_sms`), plus a new HubSpot workflow that sends message #8. The service cannot create or read workflows (the workflows API returned 403), so you build it.
+- **Done 2026-12-13:** deal property `quote_sent_sms_status` (dropdown, values `released` and `not_eligible_for_sms`) created.
+- **Still needed:** approval of message #8, and a new HubSpot workflow that sends message #8. The service cannot create or read workflows (the workflows API returned 403), so you build it.
 - Stage: Quote Sent is `51423832` (verified against the dealstage options). The sweep reads `hs_v2_date_entered_51423832`, HubSpot's standard "date entered stage" property.
 - Same gates as the missing-info text: verified form consent, no opt-out or STOP, go-live cutoff, owner and exclusion rules, 8am-8pm Eastern and at the property address.
 - A deal that has already moved past Quote Sent, or entered it more than 24 hours ago, is not texted. One text per deal, ever.
@@ -107,7 +108,8 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 - **Order of checks:** the website form consent is checked first; verbal consent is used only when that does not verify. An explicit `sms_receiving_allowed` = false, any opt-out field, a STOP or a "No texts" tag always wins.
 - `sms_receiving_allowed` is never set to true from a call, because that checkbox wording includes marketing. Verbal consent covers the two quote texts only.
 - **Transcripts:** checked 2026-12-13, Aircall refuses transcript requests on this plan, so the service relies on the tags and the contact field, not on what was said.
-- **Needs approval:** contact property `call_in_sms_consent` (dropdown `yes`, `no`), the two Aircall tags, and `call.ended` / `call.tagged` on the Aircall webhook.
+- **Done 2026-12-13:** contact property `call_in_sms_consent` (dropdown `yes`, `no`) and the Aircall tags Texts OK (id 3186641) and No texts (id 3186640) created.
+- **Still needed:** `call.ended` / `call.tagged` on the Aircall webhook.
 - **Compliance:** spoken consent is weaker evidence than the signed web form, and toll-free verification expects a documented opt-in method. A short script for agents ("Is it OK if we text you about your quote at this number?") makes the record consistent. Worth confirming with a compliance advisor.
 - Turn it off with `QR_CALL_IN_CONSENT_ENABLED=false`.
 
