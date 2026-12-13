@@ -138,7 +138,7 @@ Aircall only gives transcripts to the API with its AI Assist add-on, so the serv
 - **A clear "no" anywhere in the call** is tagged No texts (same as STOP).
 - **An agent's tag always wins**: if the call already has Texts OK or No texts, nothing is transcribed.
 - **Data:**
-  - The recording goes to Deepgram (a new outside service: needs your approval and account).
+  - The recording goes to Deepgram. Approved by the owner on 2026-12-13; the account and API key are still to be set up.
   - Only the transcript text goes to Claude, with runs of 7+ digits masked. No names, deal data or phone numbers are added.
   - Transcripts and audio are not stored or logged. Only the short customer quote goes into the contact note.
 - **Modes:**
