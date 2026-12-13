@@ -1,4 +1,4 @@
-"""Deal eligibility: pipeline, stage, exclusions (renewal, closed, restricted/sold book)."""
+"""Deal eligibility: New Business pipeline only, monitored stages, exclusions (renewal, closed, optional rules)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -41,7 +41,7 @@ def deal_eligible(mapping: Mapping, settings: Settings, props: dict[str, Any]) -
         return Eligibility(False, "stage not monitored")
     owner = props.get("hubspot_owner_id")
     if owner and str(owner) in settings.excluded_owner_ids:
-        return Eligibility(False, "owner excluded (restricted / sold book)")
+        return Eligibility(False, "owner excluded")
     for rule in settings.exclusion_property_rules:
         if _rule_matches(rule, props):
             return Eligibility(False, f"excluded by rule on {rule['property']}")

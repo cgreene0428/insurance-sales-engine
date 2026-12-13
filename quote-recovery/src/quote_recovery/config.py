@@ -33,7 +33,6 @@ def _list(name: str) -> list[str]:
 class Settings:
     mode: str = "dry_run"
     live_mode_approved: bool = False
-    restricted_account_rules_confirmed: bool = False
 
     hubspot_access_token: str | None = None
     hubspot_base_url: str = "https://api.hubapi.com"
@@ -74,13 +73,13 @@ class Settings:
             raise ValueError(f"QR_MODE must be one of {MODES}")
         rules_raw = os.environ.get("QR_EXCLUSION_PROPERTY_RULES", "").strip()
         rules = json.loads(rules_raw) if rules_raw else [
-            # Renewals are excluded by default; sold-book / restricted rules must be added.
+            # Renewals are excluded by default. Scope is the New Business pipeline only,
+            # so no sold-book rule is needed (owner confirmed 2026-12-13).
             {"property": "dealtype", "operator": "eq", "value": "existingbusiness"}
         ]
         s = cls(
             mode=mode,
             live_mode_approved=_bool("QR_LIVE_MODE_APPROVED"),
-            restricted_account_rules_confirmed=_bool("QR_RESTRICTED_ACCOUNT_RULES_CONFIRMED"),
             hubspot_access_token=os.environ.get("HUBSPOT_ACCESS_TOKEN") or None,
             hubspot_base_url=os.environ.get("HUBSPOT_BASE_URL", "https://api.hubapi.com"),
             aircall_webhook_token=os.environ.get("AIRCALL_WEBHOOK_TOKEN") or None,
@@ -117,8 +116,6 @@ class Settings:
             return out
         if not self.live_mode_approved:
             out.append("QR_LIVE_MODE_APPROVED is not true (owner approval required)")
-        if not self.restricted_account_rules_confirmed:
-            out.append("restricted / sold-book exclusion rules not confirmed (QR_RESTRICTED_ACCOUNT_RULES_CONFIRMED)")
         if not self.approved_consent_form_ids:
             out.append("QR_APPROVED_CONSENT_FORM_IDS is empty: no consent can be verified")
         if not self.hubspot_access_token:

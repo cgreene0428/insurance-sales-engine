@@ -59,7 +59,7 @@ python scripts/dry_run_demo.py           # synthetic records, dry-run, nothing s
 | `sandbox` | only deals/contacts in the allowlists | allowlisted deals only | only if the workflow is active, which it is not until you approve |
 | `live` | yes | yes | yes (via the workflow) |
 
-`live` refuses to start unless `QR_LIVE_MODE_APPROVED=true`, `QR_RESTRICTED_ACCOUNT_RULES_CONFIRMED=true`, an approved consent form id, the HubSpot token and the Aircall webhook token are all set, and the approved number is +1 866-694-1514.
+`live` refuses to start unless `QR_LIVE_MODE_APPROVED=true`, an approved consent form id, the HubSpot token and the Aircall webhook token are all set, and the approved number is +1 866-694-1514.
 
 ## Deployment
 
