@@ -16,11 +16,11 @@ Live picks (Dec 6 2026):
 
 | Video | Live | Test & Compare variants | Winner |
 |---|---|---|---|
-| What Flood Insurance Won't Pay For (PtYZeTT3xqA) | E2 "WON'T PAY FOR THIS?" pointing + item row | E1 shock "FLOOD WON'T PAY FOR THIS?", E3 "$0 FOR ANY OF THIS?" | pending |
-| Do You Need 1 Foot Above BFE to Change Your Flood Zone? (SPThsnJkXwc) | G2 "AI GOT THIS WRONG" phone held up | G1 "NEED 1 FOOT ABOVE BFE?" BFE line, G3 "INCHES NOT A FOOT" | pending |
-| Flood Insurance Denied: Why Your Home Loan Closing Is Delayed (hUIXqDq3W30) | H2 "CLOSING DELAYED!" DENIED stamp | H1 "IS YOUR GARAGE COVERED?", H3 "1 POLICY ISN'T ENOUGH" | pending |
+| What Flood Insurance Won't Pay For (PtYZeTT3xqA) | E2 "WON'T PAY FOR THIS?" pointing + item row | E1 shock "FLOOD WON'T PAY FOR THIS?", E3 "$0 FOR ANY OF THIS?" | no test data (Dec 13: 12 views) |
+| Do You Need 1 Foot Above BFE to Change Your Flood Zone? (SPThsnJkXwc) | G2 "AI GOT THIS WRONG" phone held up | G1 "NEED 1 FOOT ABOVE BFE?" BFE line, G3 "INCHES NOT A FOOT" | no test data (Dec 13: 17 views) |
+| Flood Insurance Denied: Why Your Home Loan Closing Is Delayed (hUIXqDq3W30) | H2 "CLOSING DELAYED!" DENIED stamp | H1 "IS YOUR GARAGE COVERED?", H3 "1 POLICY ISN'T ENOUGH" | no test data (Dec 13: 10 views) |
 
-When a test ends, fill in the winner (vidIQ `vidiq_youtube_ab_test_list`, needs the vidIQ extension) and move any lesson into the list above. Specs and source images for every variant are in `thumbnails/<videoId>/` at the repo root.
+Dec 13 check: vidIQ showed no saved tests for any of the three. Either the tests were never started in YouTube Studio or the vidIQ extension hasn't opened Studio's A/B Tests page to read them. At 10 to 17 views a week, a test can't pick a winner anyway: YouTube needs far more impressions. When a test ends, fill in the winner (vidIQ `vidiq_youtube_ab_test_list`, needs the vidIQ extension) and move any lesson into the list above. Specs and source images for every variant are in `thumbnails/<videoId>/` at the repo root.
 
 ## What converts (Dec 2026 research, see research-log.md)
 From 10 breakout videos in flood, home insurance and real estate (videos beating their channel average 4x to 1000x) and vidIQ's thumbnail changes that doubled views per hour:

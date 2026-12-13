@@ -14,3 +14,7 @@ What top creators do. Re-check periodically; add new entries at the top with the
 - **Nielsen Norman Group eye-tracking:** frequently changing the visual is the top technique for talking heads; overlays tied to the audio were looked at 82% of the time they appeared.
 - **George Kamel, "14 Habits Broke People Think Are Normal"** (FX2kzK6pvNs): about 80% talking head, a visual change every 12 to 15 seconds, real audience comments as visuals, orange number boxes, framed inserts.
 - **Ben Grieco, Florida roof video** (-D_utTLn9aE): one 21-minute walking take with almost no graphics. A model of what not to do.
+
+## Dec 13 2026 (Test & Compare one-week check)
+- vidIQ `vidiq_youtube_ab_test_list` returned no saved tests for PtYZeTT3xqA, SPThsnJkXwc or hUIXqDq3W30. Needs the vidIQ extension to open YouTube Studio's A/B Tests page before results show.
+- Week-one views (vidIQ stats): 12, 17 and 10. Almost all came in the first two days, then flat. At this volume a thumbnail test won't reach a result; the bigger lever is getting impressions (titles and topics people search, Shorts pointing to the long video).
