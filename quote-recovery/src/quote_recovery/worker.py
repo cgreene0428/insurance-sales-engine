@@ -25,6 +25,8 @@ def run_job(app: App, job: dict[str, Any]) -> Any:
     if kind == "aircall_call":  # call-in consent / "No texts" tag
         from .call_in import handle_call
         return handle_call(app.hs, app.store, app.settings, app.mapping, AircallCall(**payload["call"]))
+    if kind == "consent_review":  # transcript ready: AI checks for verbal consent
+        return app.consent_review.run(str(payload["call_id"]))
     if kind == "quote_notice":  # quote-sent heads-up text
         return app.notice.release(str(payload["deal_id"]))
     raise PermanentError(f"unknown job kind {kind}")

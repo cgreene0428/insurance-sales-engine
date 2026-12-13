@@ -110,3 +110,15 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 - **Needs approval:** contact property `call_in_sms_consent` (dropdown `yes`, `no`), the two Aircall tags, and `call.ended` / `call.tagged` on the Aircall webhook.
 - **Compliance:** spoken consent is weaker evidence than the signed web form, and toll-free verification expects a documented opt-in method. A short script for agents ("Is it OK if we text you about your quote at this number?") makes the record consistent. Worth confirming with a compliance advisor.
 - Turn it off with `QR_CALL_IN_CONSENT_ENABLED=false`.
+
+## AI consent review of call transcripts (added 2026-12-13)
+
+- **Needs:** Aircall transcripts (the AI Assist add-on, with transcription turned on for 205-451-4294 and any other line agents call from), `AIRCALL_API_ID` / `AIRCALL_API_TOKEN`, and `transcription.created` on the Aircall webhook. Until transcripts are on, nothing runs and agents tag calls by hand.
+- **Flow:** Aircall sends `transcription.created` -> the service reads the call and its speaker-separated transcript -> Claude reports whether the agent asked about texting and what the customer answered, quoting the customer word for word -> the code checks the quote is in a customer line, after the agent's question -> the call is tagged **Texts OK** or **No texts** and the contact is updated exactly as for an agent's tag. The contact note includes the customer's words and the time in the recording (for example "at 1:38"), so anyone can listen and confirm.
+- **What is not consent:** the agent's own "yes", a yes to another question, a yes before the question, an uncertain answer, or a quote that cannot be found in the transcript. Unclear calls go to the exception queue ("consent_unclear") for a person to listen to and tag. Calls where nobody asked get nothing.
+- **A clear "no" anywhere in the call** is tagged No texts (same as STOP).
+- **An agent's tag always wins**: if the call already has Texts OK or No texts, the AI does not run.
+- **Data:** only the transcript text goes to Claude (the same Anthropic account as the SMS extraction), with runs of 7+ digits masked. No names, deal data or phone numbers are added. Transcripts are not stored or logged; only the short customer quote goes into the contact note.
+- **Modes:** outside live mode no Aircall call is tagged (recorded as a dry run); sandbox tags only calls from allowlisted test contacts.
+- **Transcript format:** parsed from utterances with `participant_type` (internal = agent, external = customer), `text` and `start_time`. Confirm against the first real transcript.
+- Turn it off with `QR_CONSENT_REVIEW_ENABLED=false`.

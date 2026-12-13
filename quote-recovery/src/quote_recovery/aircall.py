@@ -126,7 +126,8 @@ def parse_message(payload: dict[str, Any]) -> AircallMessage:
 
 
 class AircallAPI:
-    """Read-only capability checks (no sending: outbound SMS is the HubSpot workflow's job)."""
+    """Aircall REST client. It never sends SMS (outbound SMS is the HubSpot workflow's job).
+    The only write is tagging a call (consent review)."""
 
     def __init__(self, api_id: str, api_token: str, base_url: str = "https://api.aircall.io"):
         self._http = httpx.Client(base_url=base_url, auth=(api_id, api_token), timeout=20.0)
@@ -148,3 +149,29 @@ class AircallAPI:
         r = self._http.get("/v1/webhooks")
         r.raise_for_status()
         return r.json().get("webhooks", [])
+
+    def _json(self, method: str, path: str, **kw: Any) -> dict[str, Any]:
+        from .hubspot import PermanentError, RetryableError
+        try:
+            r = self._http.request(method, path, **kw)
+        except httpx.HTTPError as e:
+            raise RetryableError(f"Aircall {method} {path.split('/')[2]}: {type(e).__name__}") from e
+        if r.status_code == 429 or r.status_code >= 500:
+            raise RetryableError(f"Aircall {r.status_code}")
+        if r.status_code == 404:
+            return {}
+        if r.status_code >= 400:
+            raise PermanentError(f"Aircall {r.status_code}")
+        return r.json() if r.content else {}
+
+    def get_call(self, call_id: str) -> dict[str, Any]:
+        return self._json("GET", f"/v1/calls/{call_id}").get("call", {})
+
+    def get_transcription(self, call_id: str) -> dict[str, Any]:
+        return self._json("GET", f"/v1/calls/{call_id}/transcription")
+
+    def list_tags(self) -> list[dict[str, Any]]:
+        return self._json("GET", "/v1/tags", params={"per_page": 50}).get("tags", [])
+
+    def tag_call(self, call_id: str, tag_ids: list[int]) -> None:
+        self._json("POST", f"/v1/calls/{call_id}/tags", json={"tags": tag_ids})

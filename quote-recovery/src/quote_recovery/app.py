@@ -43,6 +43,16 @@ def create_app(qr: App | None = None) -> FastAPI:
             log.warning("rejected Aircall webhook: authentication failed")
             raise HTTPException(status_code=401)
         event = payload.get("event") or payload.get("event_name")
+        if event == "transcription.created":
+            data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+            call_id = data.get("call_id") or (data.get("call") or {}).get("id") if isinstance(data, dict) else None
+            if not call_id:
+                return {"ok": True, "ignored": "unparseable"}
+            key = f"transcription.created:{call_id}"
+            if not qr.store.record_inbound_event(key, event):
+                return {"ok": True, "duplicate": True}
+            qr.store.enqueue("consent_review", {"call_id": str(call_id)})
+            return {"ok": True, "queued": True}
         if event in CALL_EVENTS:
             try:
                 call = parse_call(payload)

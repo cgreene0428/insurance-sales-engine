@@ -36,6 +36,7 @@ research-sweep (cron) ──▶ queue ──▶ ResearchService ──▶ Outbou
 | Consent and opt-out handling | `consent.py` |
 | Quote-sent heads-up text | `quote_notice.py` |
 | Verbal consent on calls (Texts OK / No texts tags) | `call_in.py` |
+| AI consent review of call transcripts | `consent_review.py` |
 | Deduplication and processing queue | `store.py` (event dedupe, jobs, leases, per-deal locks), `worker.py` |
 | Research before asking | `research.py` |
 | Outbound release + correlation | `outbound.py` |
@@ -86,7 +87,7 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
      - (b) `stage-watch` clears the status when the stage differs from the stage recorded at release. It catches moves between the four Need Info stages. The stage filter in the branch catches moves out of them instantly.
      - Also turn on unenrollment when the deal no longer meets the trigger.
    - **Send window (owner rule):** in the workflow settings, set execution to run only between **8:00 AM and 8:00 PM Eastern**, every day. That is a backstop. The service already holds each release until it is 8am-8pm Eastern **and** 8am-8pm at the property address, both now and at the 2-day reminder (`send_window.py`). The local zone comes from `purchasing_state` or the address. A state with two zones uses both, and with no usable state the service assumes any continental US zone, which works out to 11am-8pm Eastern.
-6. **Aircall webhook.** Create it with URL `https://<host>/webhooks/aircall/<AIRCALL_WEBHOOK_PATH_SECRET>` and events `message.received`, `message.sent`, `call.ended` and `call.tagged` (the call events carry the Texts OK / No texts tags). Copy its token into `AIRCALL_WEBHOOK_TOKEN`. Run `cli aircall-check` to confirm the 866 number is visible to the API.
+6. **Aircall webhook.** Create it with URL `https://<host>/webhooks/aircall/<AIRCALL_WEBHOOK_PATH_SECRET>` and events `message.received`, `message.sent`, `call.ended`, `call.tagged` (the Texts OK / No texts tags) and `transcription.created` (AI consent review). Set `AIRCALL_API_ID` / `AIRCALL_API_TOKEN` so the service can read transcripts and tag calls. Copy its token into `AIRCALL_WEBHOOK_TOKEN`. Run `cli aircall-check` to confirm the 866 number is visible to the API.
 7. **Schedule jobs.** Run `python -m quote_recovery.cli research-sweep` every 30–60 minutes; the worker drains the queue. Run `python -m quote_recovery.cli stage-watch` every 15 minutes. It cancels reminders for deals whose stage changed after the first text; keep it well under the reminder delay.
 8. **Sandbox test.** Set `QR_MODE=sandbox` with an internal test deal and contact (your own phone and consent) in the allowlists. Send synthetic texts to the 866 number. Review the output of `cli exceptions` and the audit table.
 9. **Quote-sent text (approval needed).** Create deal property `quote_sent_sms_status` (dropdown: `released`, `not_eligible_for_sms`). Then build a new deal workflow, for example by cloning 1949835438:
@@ -94,7 +95,7 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
    - Action: Aircall "send SMS" from +1 866-694-1514 to the deal's contact, with message #8 in `docs/SMS_MESSAGES_FOR_REVIEW.md` and the contact first-name token (fallback "there").
    - Execution window 8:00 AM to 8:00 PM Eastern as a backstop. No delay, no reminder.
    - Schedule `python -m quote_recovery.cli quote-sent-sweep` every 15 minutes. It queues deals that entered Quote Sent in the last 24 hours; the worker runs the consent and send-window checks and sets the property.
-10. **Verbal consent on calls (approval needed).** Create contact property `call_in_sms_consent` (dropdown: `yes`, `no`). In Aircall, create two call tags named exactly **Texts OK** and **No texts**. An answered call is not consent: agents ask on the call, then either tag the call or set `call_in_sms_consent` on the contact in HubSpot. "No texts" removes the customer from all SMS, exactly like a STOP text.
+10. **Verbal consent on calls (approval needed).** Create contact property `call_in_sms_consent` (dropdown: `yes`, `no`). In Aircall, create two call tags named exactly **Texts OK** and **No texts**. An answered call is not consent: agents ask on the call, then either tag the call or set `call_in_sms_consent` on the contact in HubSpot. "No texts" removes the customer from all SMS, exactly like a STOP text. When Aircall transcripts are on (AI Assist), the AI consent review tags calls the agent did not tag: see `docs/PRODUCTION_PREREQUISITES.md`.
 11. **(approval)** Turn on workflow 1949835438, then set `QR_MODE=live` and `QR_LIVE_MODE_APPROVED=true`.
    - **Going forward only:** set `QR_GO_LIVE_CUTOFF` to the go-live moment. Live mode refuses to start without it. Deals **and** insured contacts created before that moment are never researched for SMS or texted, and the research sweep only searches deals created after it.
    - When HubSpot asks whether to enroll existing records that already meet the trigger, choose **No**. None should match, because only this service sets the trigger property.

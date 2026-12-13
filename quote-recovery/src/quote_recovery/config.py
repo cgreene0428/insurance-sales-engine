@@ -93,6 +93,7 @@ class Settings:
     call_in_consent_enabled: bool = True
     no_text_tag: str = "No texts"
     yes_text_tag: str = "Texts OK"
+    consent_review_enabled: bool = True
     quote_notice_max_age_hours: float = 24
     notice_reply_window_days: int = 14
     quoting_agent_trigger_url: str | None = None
@@ -144,6 +145,7 @@ class Settings:
             call_in_consent_enabled=os.environ.get("QR_CALL_IN_CONSENT_ENABLED", "true").lower() == "true",
             no_text_tag=os.environ.get("QR_NO_TEXT_TAG", "No texts"),
             yes_text_tag=os.environ.get("QR_YES_TEXT_TAG", "Texts OK"),
+            consent_review_enabled=os.environ.get("QR_CONSENT_REVIEW_ENABLED", "true").lower() == "true",
             quote_notice_max_age_hours=float(os.environ.get("QR_QUOTE_NOTICE_MAX_AGE_HOURS", "24")),
             notice_reply_window_days=int(os.environ.get("QR_NOTICE_REPLY_WINDOW_DAYS", "14")),
             quoting_agent_trigger_url=os.environ.get("QR_QUOTING_AGENT_TRIGGER_URL") or None,

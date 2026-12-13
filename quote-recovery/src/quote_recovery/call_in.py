@@ -36,11 +36,14 @@ def consent_prop(mapping: Mapping) -> str:
     return mapping.contact.get("call_in_consent", {}).get("name", "call_in_sms_consent")
 
 
-def verbal_yes_note_body(phone: str, call_id: str, at: float, tag: str) -> str:
+def verbal_yes_note_body(phone: str, call_id: str, at: float, tag: str, evidence: str | None = None) -> str:
     et = datetime.fromtimestamp(at, timezone.utc).astimezone(ZoneInfo("America/New_York"))
+    who = (f"The AI consent review read the call transcript and tagged the call \"{tag}\" in Aircall. "
+           f"{evidence} Listen to the recording at that point to confirm; if it is wrong, change the tag."
+           if evidence else f"The agent tagged the call \"{tag}\" in Aircall.")
     return ("<p><strong>SMS CONSENT GIVEN ON A CALL</strong></p>"
             f"<p>On {et.strftime('%b %d, %Y %I:%M %p ET')} the customer agreed on a phone call, from the number "
-            f"ending {phone[-4:]}, to receive texts about their quote. The agent tagged the call \"{tag}\" in Aircall.</p>"
+            f"ending {phone[-4:]}, to receive texts about their quote. {who}</p>"
             "<p>This covers texts about their quote (missing information and quote-sent texts) from "
             "+1 866-694-1514. It is not marketing consent. A STOP text or a \"No texts\" tag removes them "
             "from all SMS.</p>"
@@ -48,7 +51,7 @@ def verbal_yes_note_body(phone: str, call_id: str, at: float, tag: str) -> str:
 
 
 def record_yes(hs: Any, store: Any, settings: Settings, mapping: Mapping, phone: str, call_id: str,
-               at: float) -> list[str]:
+               at: float, evidence: str | None = None) -> list[str]:
     """Write call_in_sms_consent=yes (+ one note) on every contact with this number that has no answer yet."""
     prop, consent = consent_prop(mapping), mapping.contact["consent"]
     done: list[str] = []
@@ -61,12 +64,13 @@ def record_yes(hs: Any, store: Any, settings: Settings, mapping: Mapping, phone:
                     evidence=f"call {call_id} tagged {settings.yes_text_tag}", review_status="applied",
                     message_id=call_id)
         if store.once(f"verbal-yes-note:{cid}:{call_id}"):
-            hs.create_contact_note(cid, verbal_yes_note_body(phone, call_id, at, settings.yes_text_tag))
+            hs.create_contact_note(cid, verbal_yes_note_body(phone, call_id, at, settings.yes_text_tag, evidence))
         done.append(cid)
     return done
 
 
-def handle_call(hs: Any, store: Any, settings: Settings, mapping: Mapping, call: AircallCall) -> dict[str, Any]:
+def handle_call(hs: Any, store: Any, settings: Settings, mapping: Mapping, call: AircallCall,
+                evidence: str | None = None) -> dict[str, Any]:
     if not settings.call_in_consent_enabled:
         return {"outcome": "ignored", "reason": "call consent tags disabled"}
     if not call.external_number:
@@ -82,6 +86,12 @@ def handle_call(hs: Any, store: Any, settings: Settings, mapping: Mapping, call:
             store.audit(deal_id=None, prop=f"contact:{cid}:{prop}", new="no", source="call_tag",
                         evidence=f"call {call.call_id} tagged {settings.no_text_tag}", review_status="applied",
                         message_id=call.call_id)
+        if evidence:
+            for cid in hs.find_contacts_by_phone(phone):
+                if store.once(f"refusal-evidence:{cid}:{call.call_id}"):
+                    hs.create_contact_note(cid, "<p><strong>SMS REFUSAL FOUND IN CALL RECORDING</strong></p>"
+                                                f"<p>The AI consent review tagged Aircall call {call.call_id} "
+                                                f"\"{settings.no_text_tag}\". {evidence}</p>")
         log.info("call %s from %s tagged no-texts: number blocked", call.call_id, mask(phone))
         return {"outcome": "said_no", "phone": mask(phone)}
 
@@ -98,6 +108,6 @@ def handle_call(hs: Any, store: Any, settings: Settings, mapping: Mapping, call:
                             detail="call tagged Texts OK for a number that opted out earlier; lift the block by hand")
         return {"outcome": "exception", "reason": "number previously opted out"}
     store.record_call_in(call.call_id, phone, at)
-    contacts = record_yes(hs, store, settings, mapping, phone, call.call_id, at)
+    contacts = record_yes(hs, store, settings, mapping, phone, call.call_id, at, evidence)
     log.info("verbal consent on call %s from %s recorded (%d contacts)", call.call_id, mask(phone), len(contacts))
     return {"outcome": "verbal_consent_recorded", "contacts": contacts}

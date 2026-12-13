@@ -5,7 +5,9 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
+from .aircall import AircallAPI
 from .config import Mapping, Settings
+from .consent_review import ClaudeConsentClassifier, ConsentReview, ScriptedConsentClassifier
 from .extraction import ClaudeExtractor, Extractor, ScriptedExtractor
 from .hubspot import FakeHubSpot, GuardedHubSpot, HubSpotREST
 from .outbound import Outbound
@@ -25,11 +27,13 @@ class App:
     research: ResearchService
     outbound: Outbound
     notice: QuoteSentNotice
+    consent_review: ConsentReview
 
 
 def build(settings: Settings | None = None, mapping: Mapping | None = None, store: Store | None = None,
           hubspot: Any = None, extractor: Extractor | None = None,
-          providers: list[ResearchProvider] | None = None) -> App:
+          providers: list[ResearchProvider] | None = None, aircall: Any = None,
+          consent_classifier: Any = None) -> App:
     settings = settings or Settings.from_env()
     blockers = settings.production_blockers()
     if blockers:
@@ -57,4 +61,10 @@ def build(settings: Settings | None = None, mapping: Mapping | None = None, stor
     research = ResearchService(hs, store, settings, mapping, providers, outbound)
     processor = InboundProcessor(hs, store, settings, mapping, extractor)
     notice = QuoteSentNotice(hs, store, settings, mapping)
-    return App(settings, mapping, store, hs, processor, research, outbound, notice)
+    if aircall is None and settings.aircall_api_id and settings.aircall_api_token:
+        aircall = AircallAPI(settings.aircall_api_id, settings.aircall_api_token)
+    if consent_classifier is None:
+        consent_classifier = ClaudeConsentClassifier(settings) if settings.extraction_enabled \
+            else ScriptedConsentClassifier()
+    review = ConsentReview(hs, store, settings, mapping, aircall, consent_classifier)
+    return App(settings, mapping, store, hs, processor, research, outbound, notice, review)
