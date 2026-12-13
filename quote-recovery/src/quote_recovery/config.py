@@ -29,6 +29,23 @@ def _list(name: str) -> list[str]:
     return [p.strip() for p in raw.split(",") if p.strip()]
 
 
+def cutoff_epoch(v: Any) -> float | None:
+    """ISO date/datetime (or HubSpot epoch-ms string) -> epoch seconds. Dates are midnight UTC."""
+    if v in (None, ""):
+        return None
+    s = str(v).strip()
+    if s.isdigit():
+        return int(s) / 1000.0
+    try:
+        from datetime import datetime, timezone
+        d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=timezone.utc)
+        return d.timestamp()
+    except ValueError:
+        return None
+
+
 EXCLUDED_205_NUMBERS = ("+12054514294", "+12056240191")  # owner: "Do NOT use the 205 number"
 
 
@@ -54,6 +71,8 @@ class Settings:
     database_path: str = "quote_recovery.sqlite3"
     test_deal_allowlist: list[str] = field(default_factory=list)
     approved_consent_form_ids: list[str] = field(default_factory=list)
+    # Going forward only: deals and insured contacts created before this instant are never texted.
+    go_live_cutoff: str | None = None
     consent_phone_match_window_seconds: int = 600
     insured_association_type_ids: list[str] = field(default_factory=list)
 
@@ -99,6 +118,7 @@ class Settings:
             database_path=os.environ.get("QR_DATABASE_PATH", "quote_recovery.sqlite3"),
             test_deal_allowlist=_list("QR_TEST_DEAL_ALLOWLIST"),
             approved_consent_form_ids=_list("QR_APPROVED_CONSENT_FORM_IDS"),
+            go_live_cutoff=os.environ.get("QR_GO_LIVE_CUTOFF") or None,
             consent_phone_match_window_seconds=int(os.environ.get("QR_CONSENT_PHONE_MATCH_WINDOW_SECONDS", "600")),
             insured_association_type_ids=_list("QR_INSURED_ASSOCIATION_TYPE_IDS"),
             excluded_owner_ids=_list("QR_EXCLUDED_OWNER_IDS"),
@@ -121,6 +141,10 @@ class Settings:
             return out
         if not self.live_mode_approved:
             out.append("QR_LIVE_MODE_APPROVED is not true (owner approval required)")
+        if not self.go_live_cutoff:
+            out.append("QR_GO_LIVE_CUTOFF not set: existing deals and contacts could be texted")
+        elif cutoff_epoch(self.go_live_cutoff) is None:
+            out.append("QR_GO_LIVE_CUTOFF is not an ISO date/time")
         if not self.hubspot_access_token:
             out.append("HUBSPOT_ACCESS_TOKEN not set")
         if not self.aircall_webhook_token:
@@ -159,7 +183,7 @@ class Mapping:
 
     def deal_read_properties(self, extra: list[str] | None = None) -> list[str]:
         props = {"dealname", "dealstage", "pipeline", "dealtype", "hubspot_owner_id",
-                 "hs_lastmodifieddate", "closedate", *(extra or [])}
+                 "hs_lastmodifieddate", "closedate", "createdate", *(extra or [])}
         for f in self.fields.values():
             props.add(f["hubspot_property"])
             props.update(f.get("also_write", []))

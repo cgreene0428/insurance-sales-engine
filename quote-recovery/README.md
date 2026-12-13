@@ -83,6 +83,8 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
 7. **Schedule research.** Run `python -m quote_recovery.cli research-sweep` every 30–60 minutes. The worker drains the queue.
 8. **Sandbox test.** Set `QR_MODE=sandbox` with an internal test deal and contact (your own phone and consent) in the allowlists. Send synthetic texts to the 866 number. Review the output of `cli exceptions` and the audit table.
 9. **(approval)** Turn on workflow 1949835438, then set `QR_MODE=live` and `QR_LIVE_MODE_APPROVED=true`.
+   - **Going forward only:** set `QR_GO_LIVE_CUTOFF` to the go-live moment. Live mode refuses to start without it. Deals **and** insured contacts created before that moment are never researched for SMS or texted, and the research sweep only searches deals created after it.
+   - When HubSpot asks whether to enroll existing records that already meet the trigger, choose **No**. None should match, because only this service sets the trigger property.
 
 ## Operations
 

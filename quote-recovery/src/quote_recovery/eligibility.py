@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .config import Mapping, Settings
+from .config import Mapping, Settings, cutoff_epoch
 
 
 @dataclass
@@ -39,6 +39,10 @@ def deal_eligible(mapping: Mapping, settings: Settings, props: dict[str, Any]) -
         return Eligibility(False, f"excluded stage {mapping.excluded_stage_ids[stage]}")
     if stage not in mapping.monitored_stage_ids:
         return Eligibility(False, "stage not monitored")
+    if settings.go_live_cutoff:
+        created = cutoff_epoch(props.get("createdate"))
+        if created is None or created < cutoff_epoch(settings.go_live_cutoff):
+            return Eligibility(False, "deal created before go-live cutoff")
     owner = props.get("hubspot_owner_id")
     if owner and str(owner) in settings.excluded_owner_ids:
         return Eligibility(False, "owner excluded")

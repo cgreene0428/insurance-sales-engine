@@ -343,3 +343,23 @@ def test_dry_run_sends_nothing(make_env):
     assert out["routed"] == "quoting_queue"
     assert env.fake.write_log == [] and env.fake.tasks == [] and env.fake.notes == []
     assert any(w["payload"].get("year_built") == "1998" for w in env.store.dry_run_writes())
+
+
+def test_go_live_cutoff_excludes_existing_deals_and_contacts(make_env):
+    env = make_env()
+    env.settings.go_live_cutoff = "2026-12-20T00:00:00Z"
+    env._rebuild()
+    env.add_deal("old", contact_id="c_old", createdate="2026-12-01T10:00:00Z")
+    r = env.research("old")
+    assert r["outcome"] == "ineligible" and r["reason"] == "deal created before go-live cutoff"
+    assert env.store.correlations_for_deal("old") == []
+    assert env.fake.deals["old"].get("sms_info_request_status") in (None, "")
+
+    env.add_deal("new_deal_old_contact", contact_id="c_prev", phone="+15045550111",
+                 createdate="2026-12-21T10:00:00Z", contact_props={"createdate": "2025-05-01T00:00:00Z"})
+    r = env.research("new_deal_old_contact")
+    assert r["release"]["released"] is False and "go-live" in r["release"]["reason"]
+
+    env.add_deal("new", contact_id="c_new", phone="+15045550122", createdate="2026-12-21T10:00:00Z",
+                 contact_props={"createdate": "2026-12-21T09:59:00Z"})
+    assert env.research("new")["release"]["released"] is True

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from .config import Mapping, Settings
+from .config import Mapping, Settings, cutoff_epoch
 from .phone import normalize_phone
 
 STOP_KEYWORDS = {"stop", "stopall", "stop all", "unsubscribe", "cancel", "end", "quit", "revoke", "optout",
@@ -77,7 +77,7 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
     cp = mapping.contact
     consent_prop, phone_prop = cp["consent"], cp["recipient_phone"]
     opt_props = [s["property"] for s in cp["opt_out_signals"]]
-    props = [consent_prop, phone_prop, cp["role"], *cp.get("alternate_phones", []), *opt_props]
+    props = [consent_prop, phone_prop, cp["role"], "createdate", *cp.get("alternate_phones", []), *opt_props]
     c = hs.get_contact(contact_id, props, history=[consent_prop, phone_prop])
     p = c.get("properties", {})
     hist = c.get("propertiesWithHistory", {}) or {}
@@ -92,6 +92,10 @@ def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping,
         return no("no valid recipient phone")
     if p.get(cp["role"]) in mapping.non_insured_roles:
         return no(f"contact role '{p.get(cp['role'])}' is not the insured", phone)
+    if settings.go_live_cutoff:
+        created = cutoff_epoch(p.get("createdate"))
+        if created is None or created < cutoff_epoch(settings.go_live_cutoff):
+            return no("contact created before go-live cutoff", phone)
     if store.is_suppressed(phone):
         return no("phone is on the suppression list", phone)
     for sig in cp["opt_out_signals"]:

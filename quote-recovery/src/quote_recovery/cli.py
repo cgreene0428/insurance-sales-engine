@@ -16,6 +16,7 @@ import json
 import sys
 
 from .aircall import AircallAPI
+from .config import cutoff_epoch
 from .eligibility import exclusion_rule_properties
 from .wiring import build
 from .worker import work_once
@@ -61,7 +62,10 @@ def research_sweep(app) -> int:
     m = app.mapping
     deals = app.hs.search_deals(
         [{"filters": [{"propertyName": "pipeline", "operator": "EQ", "value": m.pipeline_id},
-                      {"propertyName": "dealstage", "operator": "IN", "values": sorted(m.monitored_stage_ids)}]}],
+                      {"propertyName": "dealstage", "operator": "IN", "values": sorted(m.monitored_stage_ids)}]
+          + ([{"propertyName": "createdate", "operator": "GTE",
+               "value": str(int(cutoff_epoch(app.settings.go_live_cutoff) * 1000))}]
+             if app.settings.go_live_cutoff else [])}],
         m.deal_read_properties(exclusion_rule_properties(app.settings)), limit=500)
     for d in deals:
         app.store.enqueue("research", {"deal_id": d["id"]})

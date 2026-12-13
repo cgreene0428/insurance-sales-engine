@@ -219,3 +219,10 @@ def test_both_205_lines_always_excluded(monkeypatch):
     s = Settings.from_env()
     assert {"+12054514294", "+12056240191"} <= set(s.excluded_sms_numbers)
     assert s.approved_sms_number == "+18666941514"
+
+
+def test_live_mode_requires_go_live_cutoff():
+    from quote_recovery.config import Settings
+    assert any("QR_GO_LIVE_CUTOFF" in b for b in Settings(mode="live").production_blockers())
+    s = Settings(mode="live", go_live_cutoff="not-a-date")
+    assert any("not an ISO" in b for b in s.production_blockers())
