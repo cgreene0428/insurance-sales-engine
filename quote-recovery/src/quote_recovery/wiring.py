@@ -22,6 +22,7 @@ class App:
     hs: GuardedHubSpot
     processor: InboundProcessor
     research: ResearchService
+    outbound: Outbound
 
 
 def build(settings: Settings | None = None, mapping: Mapping | None = None, store: Store | None = None,
@@ -53,4 +54,4 @@ def build(settings: Settings | None = None, mapping: Mapping | None = None, stor
     outbound = Outbound(hs, store, settings, mapping)
     research = ResearchService(hs, store, settings, mapping, providers, outbound)
     processor = InboundProcessor(hs, store, settings, mapping, extractor)
-    return App(settings, mapping, store, hs, processor, research)
+    return App(settings, mapping, store, hs, processor, research, outbound)

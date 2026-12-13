@@ -266,6 +266,10 @@ class Store:
             c.execute("UPDATE research_runs SET completed_at=?, status=?, sources=?, outcome=? WHERE run_id=?",
                       (time.time(), status, json.dumps(sources), outcome, run_id))
 
+    def latest_research_run(self, deal_id: str) -> dict[str, Any] | None:
+        rows = self._q("SELECT * FROM research_runs WHERE deal_id=? ORDER BY started_at DESC LIMIT 1", (deal_id,))
+        return dict(rows[0]) if rows else None
+
     def research_run(self, run_id: str) -> dict[str, Any] | None:
         rows = self._q("SELECT * FROM research_runs WHERE run_id=?", (run_id,))
         return dict(rows[0]) if rows else None

@@ -10,6 +10,9 @@ workflow enrolls on, and only after every gate below passes:
     no opt-out / suppression
   * no open request with the same fields (duplicate) and no request inside the
     cool-down window
+  * send window: 8am-8pm Eastern and 8am-8pm in every zone the customer may be
+    in, now and at the 2-day reminder; otherwise the release is scheduled for
+    the next open moment (send_window.py)
 
 The release write is the LAST write: {sms_info_request_id: <run_id>,
 sms_info_request_status: "released"}. The workflow must enroll on
@@ -21,7 +24,8 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Callable
 
 from .config import Mapping, Settings
 from .consent import check_sms_consent, select_insured_contact
@@ -30,6 +34,7 @@ from .logging_utils import get_logger
 from .phone import mask
 from .requirements import customer_summary, missing_fields, render_sms_preview
 from .routing import review_task
+from .send_window import candidate_zones, next_open, window_open
 
 log = get_logger(__name__)
 
@@ -42,6 +47,22 @@ def fingerprint(deal_id: str, contact_id: str, phone: str, fields: list[str]) ->
 class Outbound:
     def __init__(self, hs: Any, store: Any, settings: Settings, mapping: Mapping):
         self.hs, self.store, self.settings, self.mapping = hs, store, settings, mapping
+        self.now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+
+    def _window_kw(self) -> dict[str, Any]:
+        s = self.settings
+        return {"start_hour": s.send_window_start_hour, "end_hour": s.send_window_end_hour,
+                "reminder_delay_hours": s.reminder_delay_hours}
+
+    def release_deferred(self, deal_id: str, run_id: str, customer_fields: list[str]) -> dict[str, Any]:
+        """Run a release that was held for the send window. Only the newest research run may release."""
+        latest = self.store.latest_research_run(deal_id)
+        if not latest or latest["run_id"] != run_id:
+            return {"released": False, "reason": "superseded by a newer research run"}
+        with self.store.deal_lock(deal_id, self.settings.lock_ttl_seconds) as ok:
+            if not ok:
+                raise RuntimeError("deal locked; retry")
+            return self.release(deal_id, run_id, customer_fields, {})
 
     def release(self, deal_id: str, run_id: str, customer_fields: list[str],
                 props: dict[str, Any]) -> dict[str, Any]:
@@ -87,6 +108,19 @@ class Outbound:
         if s.move_to_need_info_stage_on_release and str(props.get("dealstage")) == m.quoting_queue_stage_id:
             upd["dealstage"] = "231993213"
         release_stage = str(upd.get("dealstage", props.get("dealstage")))
+        zones = candidate_zones(props.get("purchasing_state"), props.get("purchasing_address"))
+        now = self.now()
+        if s.send_window_enabled and not window_open(now, zones, **self._window_kw()):
+            at = next_open(now, zones, **self._window_kw())
+            if at is None:
+                return {"released": False, "reason": "no send window found", "zones": zones}
+            if self.store.once(f"deferred-release:{run_id}"):
+                self.store.enqueue("release", {"deal_id": deal_id, "run_id": run_id, "fields": fields},
+                                   delay=max(0.0, (at - now).total_seconds()))
+            log.info("deal %s held for send window until %s (zones %s)", deal_id, at.isoformat(), zones)
+            return {"released": False, "reason": "outside send window", "scheduled_for": at.isoformat(),
+                    "zones": zones}
+
         corr_id = self.store.create_correlation(deal_id=deal_id, contact_id=contact_id, phone=phone,
                                                 requested_fields=fields, fingerprint=fp, run_id=run_id,
                                                 release_stage=release_stage)

@@ -20,6 +20,8 @@ def run_job(app: App, job: dict[str, Any]) -> Any:
         return handle_safely(app.processor, AircallMessage(**payload["message"]))
     if kind == "research":
         return app.research.run(str(payload["deal_id"]))
+    if kind == "release":  # held for the send window
+        return app.outbound.release_deferred(str(payload["deal_id"]), payload["run_id"], payload["fields"])
     raise PermanentError(f"unknown job kind {kind}")
 
 

@@ -78,6 +78,9 @@ def main() -> None:
     use_claude = os.environ.get("QR_DEMO_USE_CLAUDE") == "1"
     extractor = ClaudeExtractor(settings, mapping) if use_claude else ScriptedExtractor(SCRIPTS)
     app = build(settings, mapping, store, fake, extractor, [research])
+    # Fixed daytime clock (Wed noon Eastern) so the send window never holds the demo's texts.
+    from datetime import datetime, timezone
+    app.outbound.now = lambda: datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)
 
     section(f"MODE: {settings.mode}  |  extractor: {'Claude ' + settings.anthropic_model if use_claude else 'scripted'}")
     section("STEP 1  Research sweep (AI research first, then release only if customer-only info remains)")

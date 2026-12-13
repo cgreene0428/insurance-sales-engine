@@ -45,6 +45,8 @@ class Env:
                                  test_deal_allowlist=[],
                                  request_cooldown_hours=72)
         self.mapping = Mapping.load()
+        from datetime import datetime, timezone
+        self.clock = datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)
         self.providers = providers or []
         self._rebuild()
 
@@ -53,6 +55,8 @@ class Env:
         # sandbox: allow every synthetic record created by the fixtures
         self.app.hs.deal_allow = set(self.fake.deals)
         self.app.hs.contact_allow = set(self.fake.contacts)
+        # Fixed clock inside the send window (Wed 2026-12-02, noon Eastern) unless a test overrides it.
+        self.app.outbound.now = lambda: self.clock
 
     def allow_all(self):
         self.app.hs.deal_allow = set(self.fake.deals)

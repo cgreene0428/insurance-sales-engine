@@ -236,3 +236,58 @@ def test_approved_first_message_is_gsm7_and_two_segments_max():
     assert all(ord(c) < 128 for c in t)          # no curly quotes or long dashes
     assert t.startswith("Hi Christopher, it's The Flood Insurance Guru") and t.endswith("Reply STOP to opt out.")
     assert len(t) <= 3 * 153
+
+
+# ---- send window: 8am-8pm Eastern and 8am-8pm at the property address -------------
+from datetime import datetime as _dt, timezone as _tz
+from quote_recovery.send_window import candidate_zones, next_open, state_code, window_open
+
+
+def _utc(y, mo, d, h, mi=0):
+    return _dt(y, mo, d, h, mi, tzinfo=_tz.utc)
+
+
+def test_zones_come_from_the_property_address():
+    assert state_code(None, "100 Test Lane, Testville, LA 70000") == "LA"
+    assert state_code("Florida", "") == "FL"
+    assert candidate_zones("CA", "") == ("America/Los_Angeles", "America/New_York")
+    assert set(candidate_zones(None, "100 Bay Rd, Destin, FL 32541")) == {"America/New_York", "America/Chicago"}
+    # nothing usable: assume anywhere in the continental US
+    assert len(candidate_zones(None, "unknown")) == 4
+
+
+def test_window_is_8_to_8_eastern_and_local():
+    la = candidate_zones("LA", "")
+    assert not window_open(_utc(2026, 12, 2, 13, 30), la)    # 8:30 ET but 7:30 CT
+    assert window_open(_utc(2026, 12, 2, 14, 0), la)         # 9:00 ET / 8:00 CT
+    assert not window_open(_utc(2026, 12, 3, 0, 55), la)     # 7:55 PM ET is inside the 15-min margin
+    ca = candidate_zones("CA", "")
+    assert not window_open(_utc(2026, 12, 2, 15, 0), ca)     # 10 ET / 7 PT
+    assert next_open(_utc(2026, 12, 2, 3, 0), ca) == _utc(2026, 12, 2, 16, 0)   # 11 ET / 8 PT
+
+
+def test_reminder_two_days_later_also_inside_window_across_dst():
+    ny = candidate_zones("NY", "")
+    # Fri 2026-10-30 8:30 AM EDT. +48h is Sun 2026-11-01 7:30 AM EST (clocks fell back): too early.
+    assert not window_open(_utc(2026, 10, 30, 12, 30), ny)
+    assert window_open(_utc(2026, 10, 30, 13, 30), ny)       # 9:30 EDT -> reminder 8:30 EST
+
+
+def test_release_is_held_until_window_then_sent(make_env):
+    from quote_recovery.worker import run_job
+    env = make_env()
+    env.clock = _utc(2026, 12, 2, 12, 0)                     # 7 AM ET
+    env.add_deal()                                           # Louisiana address
+    r = env.research()
+    assert r["release"]["released"] is False and r["release"]["reason"] == "outside send window"
+    assert r["release"]["scheduled_for"] == "2026-12-02T14:00:00+00:00"   # 8 AM Central
+    assert env.deal().get("sms_info_request_status") != "released"
+    jobs = [j for j in env.store.jobs("queued") if j["kind"] == "release"]
+    assert len(jobs) == 1
+    env.research()                                           # a second sweep must not queue a duplicate for the old run
+    env.clock = _utc(2026, 12, 2, 14, 0)
+    import json
+    latest = [j for j in env.store.jobs("queued") if j["kind"] == "release"]
+    results = [run_job(env.app, {"kind": "release", "payload": json.loads(j["payload"])}) for j in latest]
+    assert sum(1 for x in results if x["released"]) == 1     # only the newest research run releases
+    assert env.deal()["sms_info_request_status"] == "released"

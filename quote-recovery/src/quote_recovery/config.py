@@ -84,6 +84,11 @@ class Settings:
     correlation_window_days: int = 30
     max_job_attempts: int = 5
     lock_ttl_seconds: int = 300
+    # Send window (owner, 2026-12-13): 8am-8pm Eastern and 8am-8pm in the customer's possible zones.
+    send_window_enabled: bool = True
+    send_window_start_hour: int = 8
+    send_window_end_hour: int = 20
+    reminder_delay_hours: float = 48
     quoting_agent_trigger_url: str | None = None
     move_to_need_info_stage_on_release: bool = False
     review_task_owner_id: str | None = None
@@ -128,6 +133,7 @@ class Settings:
             correlation_window_days=int(os.environ.get("QR_CORRELATION_WINDOW_DAYS", "30")),
             max_job_attempts=int(os.environ.get("QR_MAX_JOB_ATTEMPTS", "5")),
             lock_ttl_seconds=int(os.environ.get("QR_LOCK_TTL_SECONDS", "300")),
+            reminder_delay_hours=float(os.environ.get("QR_REMINDER_DELAY_HOURS", "48")),
             quoting_agent_trigger_url=os.environ.get("QR_QUOTING_AGENT_TRIGGER_URL") or None,
             move_to_need_info_stage_on_release=_bool("QR_MOVE_TO_NEED_INFO_STAGE_ON_RELEASE"),
             review_task_owner_id=os.environ.get("QR_REVIEW_TASK_OWNER_ID") or None,
@@ -141,6 +147,8 @@ class Settings:
             return out
         if not self.live_mode_approved:
             out.append("QR_LIVE_MODE_APPROVED is not true (owner approval required)")
+        if not self.send_window_enabled:
+            out.append("send window disabled: texts could go out at night")
         if not self.go_live_cutoff:
             out.append("QR_GO_LIVE_CUTOFF not set: existing deals and contacts could be texted")
         elif cutoff_epoch(self.go_live_cutoff) is None:
@@ -183,7 +191,7 @@ class Mapping:
 
     def deal_read_properties(self, extra: list[str] | None = None) -> list[str]:
         props = {"dealname", "dealstage", "pipeline", "dealtype", "hubspot_owner_id",
-                 "hs_lastmodifieddate", "closedate", "createdate", *(extra or [])}
+                 "hs_lastmodifieddate", "closedate", "createdate", "purchasing_state", *(extra or [])}
         for f in self.fields.values():
             props.add(f["hubspot_property"])
             props.update(f.get("also_write", []))

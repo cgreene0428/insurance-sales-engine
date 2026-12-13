@@ -7,7 +7,7 @@ Character counts use a sample first name of 6 letters ("Robert"). Messages use o
 **Automated texts in use:** only #1 (first request) and #2 (reminder). Every reply is answered by an agent in Aircall, and the service creates a HubSpot task for each matched reply.
 
 **Not sent automatically:** wrong-person replies, contradictions, and anything about coverage, price, carriers or eligibility. Those go to an agent.
-**Send window:** 8am-9pm in the customer's local time (set in the workflow's time windows).
+**Send window (owner, 2026-12-13):** 8am-8pm Eastern AND 8am-8pm in the time zone of the property address on the deal. The service holds a text until both are true, for the first text and for the reminder 2 days later. The workflow also runs only 8am-8pm Eastern.
 
 ## 1. First request - APPROVED (Option A, 2026-12-13)
 *Sent by:* Workflow, when the service releases the deal
