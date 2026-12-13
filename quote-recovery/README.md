@@ -78,9 +78,12 @@ Do these in order. Steps marked **(approval)** need your explicit go-ahead.
    - Suppression and unenrollment: unenroll when `sms_info_request_status` is anything other than `released`.
    - Branch on the associated contact: `sms_receiving_allowed` = Yes. This is a second check; this service has already verified consent.
    - Action: Aircall SMS from +1 866-694-1514, with the existing message and the `[Missing Info Summary]` deal token.
-   - Reminder (owner rule): goes out only if the customer has not replied with the information. Build it as delay, then an if/then branch "SMS info request status is Released to SMS workflow", then send. Any matched reply changes the status away from released, so customers who answered are skipped. Also turn on unenrollment when the status changes.
+   - Reminder (owner rule): goes out only if (a) the customer has not replied with the information and (b) the deal is still in the stage it was in when the first text went out. Build it as: delay, then an if/then branch where **SMS info request status is Released to SMS workflow** AND **Deal stage is any of** the four monitored stages, then send. Any other path ends.
+     - (a) Any matched reply moves the status off released.
+     - (b) `stage-watch` clears the status when the stage differs from the stage recorded at release. It catches moves between the four Need Info stages. The stage filter in the branch catches moves out of them instantly.
+     - Also turn on unenrollment when the deal no longer meets the trigger.
 6. **Aircall webhook.** Create it with URL `https://<host>/webhooks/aircall/<AIRCALL_WEBHOOK_PATH_SECRET>` and events `message.received` and `message.sent`. Copy its token into `AIRCALL_WEBHOOK_TOKEN`. Run `cli aircall-check` to confirm the 866 number is visible to the API.
-7. **Schedule research.** Run `python -m quote_recovery.cli research-sweep` every 30–60 minutes. The worker drains the queue.
+7. **Schedule jobs.** Run `python -m quote_recovery.cli research-sweep` every 30–60 minutes; the worker drains the queue. Run `python -m quote_recovery.cli stage-watch` every 15 minutes. It cancels reminders for deals whose stage changed after the first text; keep it well under the reminder delay.
 8. **Sandbox test.** Set `QR_MODE=sandbox` with an internal test deal and contact (your own phone and consent) in the allowlists. Send synthetic texts to the 866 number. Review the output of `cli exceptions` and the audit table.
 9. **(approval)** Turn on workflow 1949835438, then set `QR_MODE=live` and `QR_LIVE_MODE_APPROVED=true`.
    - **Going forward only:** set `QR_GO_LIVE_CUTOFF` to the go-live moment. Live mode refuses to start without it. Deals **and** insured contacts created before that moment are never researched for SMS or texted, and the research sweep only searches deals created after it.

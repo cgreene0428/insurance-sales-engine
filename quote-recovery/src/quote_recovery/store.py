@@ -57,7 +57,8 @@ CREATE TABLE IF NOT EXISTS correlations (
     run_id TEXT NOT NULL,
     released_at REAL NOT NULL,
     outbound_message_id TEXT,
-    status TEXT NOT NULL DEFAULT 'open'
+    status TEXT NOT NULL DEFAULT 'open',
+    release_stage TEXT
 );
 CREATE INDEX IF NOT EXISTS corr_phone ON correlations(phone, status);
 CREATE INDEX IF NOT EXISTS corr_deal ON correlations(deal_id, status);
@@ -271,25 +272,30 @@ class Store:
 
     # ------------------------------------------------------------------ correlations
     def create_correlation(self, *, deal_id: str, contact_id: str, phone: str, requested_fields: list[str],
-                           fingerprint: str, run_id: str) -> str:
+                           fingerprint: str, run_id: str, release_stage: str | None = None) -> str:
         cid = "corr_" + uuid.uuid4().hex
         with self._tx() as c:
             c.execute(
                 "INSERT INTO correlations(id, deal_id, contact_id, phone, requested_fields, request_fingerprint, "
-                "run_id, released_at) VALUES (?,?,?,?,?,?,?,?)",
-                (cid, deal_id, contact_id, phone, json.dumps(requested_fields), fingerprint, run_id, time.time()),
+                "run_id, released_at, release_stage) VALUES (?,?,?,?,?,?,?,?,?)",
+                (cid, deal_id, contact_id, phone, json.dumps(requested_fields), fingerprint, run_id, time.time(),
+                 release_stage),
             )
         return cid
 
     def open_correlations_for_phone(self, phone: str, window_days: int) -> list[dict[str, Any]]:
         since = time.time() - window_days * 86400
-        rows = self._q("SELECT * FROM correlations WHERE phone=? AND status IN ('open','replied') AND released_at>=? "
+        rows = self._q("SELECT * FROM correlations WHERE phone=? AND status IN ('open','replied','stage_changed') AND released_at>=? "
                        "ORDER BY released_at DESC", (phone, since))
         return [self._corr(r) for r in rows]
 
     def correlations_for_deal(self, deal_id: str) -> list[dict[str, Any]]:
         rows = self._q("SELECT * FROM correlations WHERE deal_id=? ORDER BY released_at DESC", (deal_id,))
         return [self._corr(r) for r in rows]
+
+    def awaiting_reply_correlations(self) -> list[dict[str, Any]]:
+        """Requests sent (or about to be) with no reply yet: the only ones a reminder could follow."""
+        return [self._corr(r) for r in self._q("SELECT * FROM correlations WHERE status='open' ORDER BY released_at")]
 
     def set_correlation_status(self, cid: str, status: str) -> None:
         with self._tx() as c:
@@ -298,7 +304,7 @@ class Store:
     def close_correlations_for_phone(self, phone: str, status: str) -> list[dict[str, Any]]:
         rows = self.open_correlations_for_phone(phone, window_days=3650)
         with self._tx() as c:
-            c.execute("UPDATE correlations SET status=? WHERE phone=? AND status IN ('open','replied')", (status, phone))
+            c.execute("UPDATE correlations SET status=? WHERE phone=? AND status IN ('open','replied','stage_changed')", (status, phone))
         return rows
 
     def attach_outbound_message(self, phone: str, provider_message_id: str, within_seconds: int = 3600) -> str | None:

@@ -75,7 +75,7 @@ def research_sweep(app) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="quote_recovery")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("preflight", "check-schema", "research-sweep", "work", "exceptions", "dry-run-writes", "aircall-check"):
+    for c in ("preflight", "check-schema", "research-sweep", "stage-watch", "work", "exceptions", "dry-run-writes", "aircall-check"):
         sub.add_parser(c)
     r = sub.add_parser("research")
     r.add_argument("deal_id")
@@ -90,6 +90,9 @@ def main(argv: list[str] | None = None) -> int:
         problems = check_schema(app)
         print("\n".join(problems) or "schema OK")
         return 1 if any("PROPOSED" not in p for p in problems) else 0
+    elif args.cmd == "stage-watch":
+        from .stage_watch import check_stage_changes
+        print(json.dumps(check_stage_changes(app.hs, app.store, app.mapping, app.settings), indent=2))
     elif args.cmd == "research-sweep":
         print(f"enqueued {research_sweep(app)} deals")
     elif args.cmd == "research":

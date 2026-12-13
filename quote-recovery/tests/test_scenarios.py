@@ -353,7 +353,7 @@ def test_go_live_cutoff_excludes_existing_deals_and_contacts(make_env):
     r = env.research("old")
     assert r["outcome"] == "ineligible" and r["reason"] == "deal created before go-live cutoff"
     assert env.store.correlations_for_deal("old") == []
-    assert env.fake.deals["old"].get("sms_info_request_status") in (None, "")
+    assert env.deal("old").get("sms_info_request_status") in (None, "")
 
     env.add_deal("new_deal_old_contact", contact_id="c_prev", phone="+15045550111",
                  createdate="2026-12-21T10:00:00Z", contact_props={"createdate": "2025-05-01T00:00:00Z"})
@@ -381,3 +381,44 @@ def test_any_reply_stops_the_reminder(make_env):
         assert env.deal()["sms_info_request_status"] == "released"
         env.inbound(body)
         assert env.deal()["sms_info_request_status"] != "released"
+
+
+def _watch(env):
+    from quote_recovery.stage_watch import check_stage_changes
+    return check_stage_changes(env.app.hs, env.store, env.mapping, env.settings)
+
+
+def test_reminder_stopped_when_stage_changes(make_env):
+    env = make_env()
+    env.add_deal(stage="1457083702")
+    released(env)
+    assert _watch(env) == []                                   # same stage: reminder stays eligible
+    assert env.deal()["sms_info_request_status"] == "released"
+    env.deal()["dealstage"] = "1457083701"            # agent moves it to another Need Info stage
+    out = _watch(env)
+    assert out == [{"deal_id": "d1", "from": "1457083702", "to": "1457083701"}]
+    assert env.deal()["sms_info_request_status"] in ("", None)  # workflow branch now fails: no reminder
+    assert env.store.correlations_for_deal("d1")[0]["status"] == "stage_changed"
+    assert _watch(env) == []                                    # idempotent
+
+
+def test_reply_after_stage_change_is_still_captured(make_env):
+    msg = "Built in 1985"
+    env = make_env({msg: {"extracted_fields": [
+        {"field": "year_built", "value": "1985", "evidence": "Built in 1985", "certain": True}]}})
+    env.add_deal(stage="1457083702")
+    released(env)
+    env.deal()["dealstage"] = "1457083701"
+    _watch(env)
+    out = env.inbound(msg)
+    assert out.get("outcome") != "exception", out
+    assert env.deal()["year_built"] == "1985"
+
+
+def test_stage_watch_ignores_deals_that_replied(make_env):
+    env = make_env({"hello": {"intent": "question", "customer_questions": ["hello"]}})
+    env.add_deal(stage="1457083702")
+    released(env)
+    env.inbound("hello")
+    env.deal()["dealstage"] = "1457083701"
+    assert _watch(env) == []

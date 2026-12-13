@@ -77,19 +77,22 @@ class Outbound:
         for c in self.store.correlations_for_deal(deal_id):
             if c["request_fingerprint"] == fp and c["status"] in ("open", "replied"):
                 return {"released": False, "reason": "duplicate: same request already open"}
-            if c["status"] in ("open", "replied") and now - c["released_at"] < s.request_cooldown_hours * 3600:
+            if c["status"] in ("open", "replied", "stage_changed") and \
+                    now - c["released_at"] < s.request_cooldown_hours * 3600:
                 return {"released": False, "reason": "cool-down: another request is still open"}
         if props.get(status_prop) == "reply_received":
             return {"released": False, "reason": "customer replied; waiting on sales review"}
 
-        corr_id = self.store.create_correlation(deal_id=deal_id, contact_id=contact_id, phone=phone,
-                                                requested_fields=fields, fingerprint=fp, run_id=run_id)
-        summary = customer_summary(m, fields)
-        self.store.add_message(correlation_id=corr_id, provider_message_id=None, direction="outbound_pending",
-                               phone=phone, body=render_sms_preview(summary))
         upd: dict[str, Any] = {id_prop: run_id, status_prop: "released"}
         if s.move_to_need_info_stage_on_release and str(props.get("dealstage")) == m.quoting_queue_stage_id:
             upd["dealstage"] = "231993213"
+        release_stage = str(upd.get("dealstage", props.get("dealstage")))
+        corr_id = self.store.create_correlation(deal_id=deal_id, contact_id=contact_id, phone=phone,
+                                                requested_fields=fields, fingerprint=fp, run_id=run_id,
+                                                release_stage=release_stage)
+        summary = customer_summary(m, fields)
+        self.store.add_message(correlation_id=corr_id, provider_message_id=None, direction="outbound_pending",
+                               phone=phone, body=render_sms_preview(summary))
         self.hs.update_deal(deal_id, upd)  # LAST write: this is what releases the workflow
         for k, v in upd.items():
             self.store.audit(deal_id=deal_id, prop=k, original=props.get(k), new=v, source="release",
