@@ -148,5 +148,10 @@ Aircall only gives transcripts to the API with its AI Assist add-on, so the serv
   - sandbox: only calls with allowlisted test contacts.
   - live: all eligible calls.
 - **Cost:** Deepgram bills per audio minute. At roughly 200 leads a month, the call volume is small; check current pricing on their site.
+- **Tested 2026-12-13** on a fake two-voice recording made with text-to-speech (no real calls):
+  - Deepgram split the agent and customer correctly, with timestamps.
+  - The consent check returned "yes" with the note "at 0:27 in the recording".
+  - When the wrong speaker was named as the agent, it went to review instead.
+  - The Claude step itself was not run live, because no Anthropic key is in the test environment. Run one sandbox call once hosted.
 - **Aircall transcripts instead:** if AI Assist is ever added, set `QR_TRANSCRIPTION_SOURCE=aircall`, add `transcription.created` to the webhook, and the same review runs on Aircall's transcripts, with no audio sent to Deepgram.
 - Turn it off with `QR_CONSENT_REVIEW_ENABLED=false`.
