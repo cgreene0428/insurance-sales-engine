@@ -424,5 +424,7 @@
     "effective_date"
   ],
   "_required_note": "The deal-sweep Quoting Agent treats only address/property type/effective date/contact as blocking. Building fields are listed here because of the 'Need Info: Missing Building Info' stage and your examples. Edit this list to change what triggers an SMS request.",
-  "quote_sent_stage_id": "51423832"
+  "quote_sent_stage_id": "51423832",
+  "deal_role_property": "are_you_a_",
+  "_deal_role_note": "Verified 2026-12-14: 'Are You A?' (are_you_a_) exists on deals, not contacts. Deals whose role is in non_insured_roles never get a text."
 }

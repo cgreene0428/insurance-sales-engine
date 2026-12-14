@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from .config import Mapping, Settings, cutoff_epoch
-from .consent import check_sms_consent, select_insured_contact
+from .consent import check_sms_consent, deal_role_block, select_insured_contact
 from .eligibility import _rule_matches, exclusion_rule_properties
 from .logging_utils import get_logger
 from .phone import mask
@@ -117,6 +117,9 @@ class QuoteSentNotice:
         if why:
             return {"released": False, "reason": why}
 
+        why = deal_role_block(self.mapping, props)
+        if why:
+            return self._not_eligible(deal_id, props, why)
         contact_id, why = select_insured_contact(s, self.hs.get_deal_contacts(deal_id))
         if not contact_id:
             return self._not_eligible(deal_id, props, why)

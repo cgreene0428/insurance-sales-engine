@@ -452,3 +452,10 @@ def test_stop_blocks_future_texts_even_if_consent_reset(make_env):
     env.fake.add_deal("d2", {**env.deal(), "sms_info_request_status": None, "dealstage": "1457083702"}, ["c1"])
     env.allow_all()
     assert env.research("d2")["release"]["released"] is False
+
+
+def test_missing_info_text_skips_realtor_deal(make_env):
+    env = make_env()
+    env.add_deal(are_you_a_="Realtor")
+    r = env.research()["release"]
+    assert r["released"] is False and "deal role 'Realtor'" in r["reason"]

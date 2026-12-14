@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from .config import Mapping, Settings
-from .consent import check_sms_consent, select_insured_contact
+from .consent import check_sms_consent, deal_role_block, select_insured_contact
 from .eligibility import deal_eligible, exclusion_rule_properties
 from .logging_utils import get_logger
 from .phone import mask
@@ -85,6 +85,9 @@ class Outbound:
         if props.get(status_prop) == "suppressed":
             return {"released": False, "reason": "deal SMS suppressed"}
 
+        why = deal_role_block(m, props)
+        if why:
+            return self._not_eligible(deal_id, props, why, fields)
         contact_id, why = select_insured_contact(s, self.hs.get_deal_contacts(deal_id))
         if not contact_id:
             return self._not_eligible(deal_id, props, why, fields)

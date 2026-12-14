@@ -91,3 +91,15 @@ def test_message_wording_is_gsm7():
     gsm = set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§"
               "¿abcdefghijklmnopqrstuvwxyzäöñüà")
     assert set(msg) <= gsm
+
+
+def test_realtor_or_lender_deal_gets_no_text(make_env):
+    # "Are You A?" lives on the deal in this portal (verified 2026-12-14).
+    for role in ("Realtor", "Lender", "Insurance Agent"):
+        env = make_env()
+        quoted(env, are_you_a_=role)
+        r = env.app.notice.release("d1")
+        assert r["released"] is False and f"deal role '{role}'" in r["reason"]
+    env = make_env()
+    quoted(env, are_you_a_="Potential Homeowner")
+    assert env.app.notice.release("d1")["released"] is True

@@ -201,6 +201,7 @@ class Mapping:
         self.contact: dict[str, Any] = data["contact_properties"]
         self.control: dict[str, Any] = data["control_properties"]
         self.non_insured_roles: set[str] = set(data.get("non_insured_roles", []))
+        self.deal_role_property: str = data.get("deal_role_property", "are_you_a_")
 
     @classmethod
     def load(cls, path: str | os.PathLike | None = None) -> "Mapping":
@@ -216,7 +217,8 @@ class Mapping:
 
     def deal_read_properties(self, extra: list[str] | None = None) -> list[str]:
         props = {"dealname", "dealstage", "pipeline", "dealtype", "hubspot_owner_id",
-                 "hs_lastmodifieddate", "closedate", "createdate", "purchasing_state", *(extra or [])}
+                 "hs_lastmodifieddate", "closedate", "createdate", "purchasing_state", self.deal_role_property,
+                 *(extra or [])}
         for f in self.fields.values():
             props.add(f["hubspot_property"])
             props.update(f.get("also_write", []))

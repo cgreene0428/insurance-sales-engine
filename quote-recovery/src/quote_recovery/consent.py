@@ -126,6 +126,14 @@ def _call_in_consent(store: Any, settings: Settings, mapping: Mapping, contact_i
     return ConsentResult(True, "verbal consent recorded on the contact", phone, contact_id)
 
 
+def deal_role_block(mapping: Mapping, deal_props: dict[str, Any]) -> str:
+    """The deal's "Are You A?" says the requester is not the insured (realtor, lender, agent): no text."""
+    role = deal_props.get(mapping.deal_role_property)
+    if role in mapping.non_insured_roles:
+        return f"deal role '{role}' is not the insured"
+    return ""
+
+
 def check_sms_consent(hs: Any, store: Any, settings: Settings, mapping: Mapping, contact_id: str) -> ConsentResult:
     cp = mapping.contact
     consent_prop, phone_prop = cp["consent"], cp["recipient_phone"]
