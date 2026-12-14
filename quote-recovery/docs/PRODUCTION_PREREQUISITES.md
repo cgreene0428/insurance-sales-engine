@@ -92,6 +92,7 @@ No existing deal property fits. The only SMS fields belong to Salesmsg and Sakar
 
 - **Done 2026-12-13:** deal property `quote_sent_sms_status` (dropdown, values `released` and `not_eligible_for_sms`) created.
 - **Message #8 approved 2026-12-13.**
+- **Interim HubSpot-only version (owner request 2026-12-14):** until the service is hosted, the owner may run a plain HubSpot workflow that sends #8 when a New Business deal enters Quote Sent, with the consent and opt-out checks as workflow filters (see the chat setup: SMS receiving allowed = Yes or Call SMS consent = Yes, neither = No, no opt-out signals, deal "Are You A?" not Realtor / Lender / Insurance Agent, 866 number only). It cannot check the property's local time, consent history or a phone change after consent. **When the service goes live, turn that workflow off** (or set `QR_QUOTE_NOTICE_ENABLED=false`), or customers get the text twice.
 - **Still needed:** a new HubSpot workflow that sends message #8. The service cannot create or read workflows (the workflows API returned 403), so you build it.
 - Stage: Quote Sent is `51423832` (verified against the dealstage options). The sweep reads `hs_v2_date_entered_51423832`, HubSpot's standard "date entered stage" property.
 - Same gates as the missing-info text: verified form consent, no opt-out or STOP, go-live cutoff, owner and exclusion rules, 8am-8pm Eastern and at the property address.
