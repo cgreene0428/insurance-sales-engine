@@ -6,7 +6,10 @@ Make all four by default once the main edit is approved.
 |---|---|---|---|---|
 | YouTube | 16:9, 1920x1080 | Full | Yes | None burned in; deliver an .srt |
 | Facebook | 4:5, 1080x1350 | Full | Yes | Burned in, 78px |
-| TikTok + Instagram Reels (one file) | 9:16, 1080x1920 | About 90 s or less | No | Burned in, 96px |
+| Instagram feed | 4:5, 1080x1350 | Full | **No** | Burned in, 78px |
+| TikTok + Instagram Reels (one file) | 9:16, 1080x1920 | About 90 s or less | **No** | Burned in, 96px |
+
+Never put the intro bumper on anything for Instagram (feed or Reels). Chris's rule: "we've got to keep people tied in." Cut straight from the hook to him introducing himself. The Instagram feed file is the Facebook render without the intro (render the 4:5 body once, then make the Facebook file by inserting the intro and the Instagram file by using the body as is).
 
 ## Facebook layout (1080x1350)
 - Headline bar on top, about 270px tall.
